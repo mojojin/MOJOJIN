@@ -284,9 +284,9 @@ ${commentPart}
         savedRecordId = inserted?.id
       }
 
-      // 12월 원팀 챌린지 백그라운드 자동 점수 판별 (오류 발생해도 기본 인증은 정상 완료)
+      // 12월 원팀 챌린지 자동 점수 판별 (완료 후 성공 화면 및 대시보드 동시 갱신 / 오류 격리)
       setChallengeEarnedPoints([])
-      processChallengePointsForRecord({
+      const earnedPoints = await processChallengePointsForRecord({
         userId,
         recordId: savedRecordId,
         distance: distNum,
@@ -295,11 +295,10 @@ ${commentPart}
         locationName: finalLocationName,
         isScheduledRun: runType === 'REGULAR',
         isHost,
-      }).then((points) => {
-        if (points && points.length > 0) {
-          setChallengeEarnedPoints(points)
-        }
-      }).catch(() => {})
+      }).catch(() => [])
+      if (earnedPoints && earnedPoints.length > 0) {
+        setChallengeEarnedPoints(earnedPoints)
+      }
 
       // 카카오톡 공유에 쓰일 최종 정보 상태 저장
       const { data: profile } = await supabase.from('profiles').select('nickname').eq('id', userId).single()

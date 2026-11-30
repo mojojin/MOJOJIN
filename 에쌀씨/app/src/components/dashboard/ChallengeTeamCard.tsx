@@ -6,6 +6,7 @@ import { checkHiddenCardBonus } from '@/utils/challengeRules'
 
 interface ChallengeTeamCardProps {
   userId: string
+  refreshKey?: number
 }
 
 interface TeamInfo {
@@ -26,28 +27,48 @@ interface MemberStatus {
   run_count: number
 }
 
+interface ScoreLogItem {
+  id: string
+  user_id: string | null
+  points: number
+  description: string | null
+  earned_date: string
+  created_at: string
+}
+
 // 2026년 12월 1일 00:00:00 KST 정각 자동 오픈 기준 시각
 const CHALLENGE_LAUNCH_AT_MS = new Date('2026-12-01T00:00:00+09:00').getTime()
+
+function getPureName(nickname: string): string {
+  return nickname.split('/')[0].trim() || nickname
+}
 
 /**
  * 12월 원팀 챌린지 모바일 전용 위젯
  * - 2026-12-01 00:00:00 KST 정각에 자동으로 활성화되어 노출됩니다.
- * - 소속 팀 점수 & 150점 컷오프 게이지
- * - 팀 오픈채팅방 바로가기 링크 등록 및 접속
+ * - 소속 팀 점수 & 150점 컷오프 게이지 + 최근 점수 적립 내역
+ * - 팀 오픈채팅방 바로가기 링크 등록/수정 및 접속
  * - 인스타 피드 링크 등록
  * - 🃏 히든 카드 (전원 3회 완주 시 최고점 x3배) 달성 현황
  */
-export default function ChallengeTeamCard({ userId }: { userId: string }) {
+export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeTeamCardProps) {
   const supabase = createClient() as any
   const [isLaunched, setIsLaunched] = useState<boolean>(() => Date.now() >= CHALLENGE_LAUNCH_AT_MS)
   const [team, setTeam] = useState<TeamInfo | null>(null)
   const [members, setMembers] = useState<MemberStatus[]>([])
+  const [recentLogs, setRecentLogs] = useState<ScoreLogItem[]>([])
+  const [showLogs, setShowLogs] = useState<boolean>(false)
   const [teamTotalPoints, setTeamTotalPoints] = useState<number>(0)
   const [instaInput, setInstaInput] = useState<string>('')
   const [chatInput, setChatInput] = useState<string>('')
   const [isEditingChat, setIsEditingChat] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(true)
-  const [hiddenCardStatus, setHiddenCardStatus] = useState<{ isEligible: boolean; currentQualified: number; total: number; bonusPoints: number }>({
+  const [hiddenCardStatus, setHiddenCardStatus] = useState<{
+    isEligible: boolean
+    currentQualified: number
+    total: number
+    bonusPoints: number
+  }>({
     isEligible: false,
     currentQualified: 0,
     total: 0,
@@ -84,45 +105,43 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
           return
         }
 
-        // 2. 팀 정보 조회
-        const { data: teamData } = await supabase
-          .from('challenge_teams')
-          .select('*')
-          .eq('id', myMapping.team_id)
-          .single()
-
-        // 3. 팀원 목록 조회
-        const { data: memberList } = await supabase
-          .from('challenge_team_members')
-          .select('user_id, port_group, is_captain, profiles(nickname)')
-          .eq('team_id', myMapping.team_id)
-
-        // 4. 누적 점수 조회
-        const { data: scoreLogs } = await supabase
-          .from('challenge_score_logs')
-          .select('points, rule_type, user_id')
-          .eq('team_id', myMapping.team_id)
+        // 2. 팀 정보, 팀원 목록, 점수 로그 병렬 조회
+        const [{ data: teamData }, { data: memberList }, { data: scoreLogs }] = await Promise.all([
+          supabase.from('challenge_teams').select('*').eq('id', myMapping.team_id).single(),
+          supabase
+            .from('challenge_team_members')
+            .select('user_id, port_group, is_captain, profiles(nickname)')
+            .eq('team_id', myMapping.team_id),
+          supabase
+            .from('challenge_score_logs')
+            .select('id, points, rule_type, user_id, description, earned_date, created_at')
+            .eq('team_id', myMapping.team_id)
+            .order('created_at', { ascending: false }),
+        ])
 
         const total = (scoreLogs || []).reduce((acc: number, cur: any) => acc + (cur.points || 0), 0)
 
-        // 5. 팀원별 '12월 한정(12/01~12/31)' + '3km 이상' 인증 횟수만 엄격 집계 (히든 카드 체크용)
-        // 11월 등 과거 기록은 전체 누적에만 유지되고, 챌린지 해금 미션에는 철저히 12월 기록만 카운팅
+        // 3. 팀원별 '12월 한정(12/01~12/31)' + '3km 이상' 인증 횟수만 엄격 집계
         const runCounts: Record<string, number> = {}
-        const { data: runs } = await supabase
-          .from('running_records')
-          .select('user_id')
-          .in('user_id', (memberList || []).map((m: any) => m.user_id))
-          .gte('run_date', '2026-12-01')
-          .lte('run_date', '2026-12-31')
-          .gte('distance_km', 3.0)
+        const memberIds = (memberList || []).map((m: any) => m.user_id)
+        if (memberIds.length > 0) {
+          const { data: runs } = await supabase
+            .from('running_records')
+            .select('user_id')
+            .in('user_id', memberIds)
+            .gte('run_date', '2026-12-01')
+            .lte('run_date', '2026-12-31')
+            .gte('distance_km', 3.0)
 
-        ;(runs || []).forEach((r: any) => {
-          runCounts[r.user_id] = (runCounts[r.user_id] || 0) + 1
-        })
+          ;(runs || []).forEach((r: any) => {
+            runCounts[r.user_id] = (runCounts[r.user_id] || 0) + 1
+          })
+        }
 
         if (alive && teamData) {
           setTeam(teamData)
           setTeamTotalPoints(total)
+          setRecentLogs((scoreLogs || []).slice(0, 15))
           setInstaInput(teamData.insta_url || '')
           setChatInput(teamData.chat_url || '')
 
@@ -136,6 +155,8 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
             }))
             .sort((a: MemberStatus, b: MemberStatus) => {
               if (a.is_captain !== b.is_captain) return a.is_captain ? -1 : 1
+              if (a.user_id === userId) return -1
+              if (b.user_id === userId) return 1
               return b.run_count - a.run_count
             })
           setMembers(formattedMembers)
@@ -160,57 +181,73 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
     }
 
     loadTeamData()
-    return () => { alive = false }
-  }, [userId, isLaunched])
+    return () => {
+      alive = false
+    }
+  }, [userId, isLaunched, refreshKey])
 
   if (!isLaunched || loading || !team) return null
 
   const progressPercent = Math.min(100, Math.round((teamTotalPoints / 150) * 100))
+  const memberNameMap = new Map(members.map((m) => [m.user_id, getPureName(m.nickname)]))
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm space-y-4 animate-in fade-in">
-      {/* 팀 헤더 */}
-      <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: team.color }} />
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-black bg-gray-950 text-white px-2 py-0.5 rounded-md">
-                12월 원팀 챌린지
-              </span>
-              <span className="text-xs font-extrabold text-gray-900">{team.name}</span>
-            </div>
-            {team.intro && <p className="text-[11px] text-gray-500 mt-0.5">{team.intro}</p>}
+      {/* 팀 헤더 (모바일 긴 팀명 대응) */}
+      <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: team.color }}
+            />
+            <span className="text-[10px] font-black bg-gray-950 text-[#CCFF00] px-2 py-0.5 rounded-md">
+              12월 원팀 챌린지
+            </span>
           </div>
+          <h3 className="text-[15px] font-black text-gray-950 leading-tight break-keep">
+            {team.name}
+          </h3>
+          {team.intro && <p className="text-[11px] text-gray-500">{team.intro}</p>}
         </div>
-        <div className="text-right">
-          <div className="text-xs text-gray-400 font-bold">우리 팀 점수</div>
-          <div className="text-lg font-black text-gray-950">{teamTotalPoints}점</div>
+        <div className="text-right shrink-0">
+          <div className="text-[10px] text-gray-400 font-bold">우리 팀 점수</div>
+          <div className="text-xl font-black text-gray-950 leading-tight">{teamTotalPoints}점</div>
         </div>
       </div>
 
       {/* 팀 단톡방 바로가기 배너 */}
-      <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-base">💬</span>
-          <div>
+      <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-base shrink-0">💬</span>
+          <div className="min-w-0">
             <div className="text-xs font-extrabold text-gray-900">우리 팀 단톡방</div>
-            <p className="text-[10px] text-gray-500">팀원들과 벙 일정 잡고 소통하기</p>
+            <p className="text-[10px] text-gray-500 truncate">팀원들과 벙 일정 잡고 소통하기</p>
           </div>
         </div>
         {team.chat_url ? (
-          <a
-            href={team.chat_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1.5 rounded-lg bg-[#FEE500] text-gray-950 text-xs font-black hover:bg-[#ebd300] active:scale-95 transition shadow-sm"
-          >
-            입장하기 ↗
-          </a>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsEditingChat(!isEditingChat)}
+              className="px-2 py-1.5 rounded-lg bg-white/80 border border-amber-200 text-gray-500 text-[10px] font-bold hover:text-gray-800"
+            >
+              수정
+            </button>
+            <a
+              href={team.chat_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg bg-[#FEE500] text-gray-950 text-xs font-black hover:bg-[#ebd300] active:scale-95 transition shadow-sm"
+            >
+              입장하기 ↗
+            </a>
+          </div>
         ) : (
           <button
+            type="button"
             onClick={() => setIsEditingChat(true)}
-            className="px-2.5 py-1 rounded-lg bg-white border border-gray-300 text-gray-700 text-[11px] font-bold active:scale-95 transition"
+            className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 text-[11px] font-bold active:scale-95 transition shrink-0"
           >
             방 링크 등록 +
           </button>
@@ -227,9 +264,10 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
               placeholder="https://open.kakao.com/o/..."
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 outline-none"
+              className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 outline-none"
             />
             <button
+              type="button"
               onClick={async () => {
                 const url = chatInput.trim()
                 if (!url) return alert('채팅방 링크를 입력해주세요.')
@@ -245,8 +283,9 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
               저장
             </button>
             <button
+              type="button"
               onClick={() => setIsEditingChat(false)}
-              className="px-2 py-1.5 text-xs text-gray-500 font-bold"
+              className="px-2 py-1.5 text-xs text-gray-500 font-bold shrink-0"
             >
               취소
             </button>
@@ -268,52 +307,110 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
         </div>
       </div>
 
+      {/* 최근 점수 적립 내역 아코디언 */}
+      <div className="rounded-xl border border-gray-150 bg-gray-50/70 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowLogs(!showLogs)}
+          className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-gray-700 hover:bg-gray-100/70 transition"
+        >
+          <span className="flex items-center gap-1.5">
+            <span>📊</span> 최근 점수 적립 내역 ({recentLogs.length}건)
+          </span>
+          <span className="text-[10px] text-gray-400">{showLogs ? '접기 ▲' : '보기 ▼'}</span>
+        </button>
+        {showLogs && (
+          <div className="px-3 pb-3 space-y-1.5 max-h-44 overflow-y-auto border-t border-gray-100 pt-2">
+            {recentLogs.length === 0 ? (
+              <p className="text-[11px] text-gray-400 text-center py-2">
+                아직 적립된 점수가 없습니다. 첫 러닝을 인증해 보세요! 🏃‍♂️
+              </p>
+            ) : (
+              recentLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex items-center justify-between gap-2 text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-gray-100"
+                >
+                  <div className="min-w-0 truncate">
+                    <span className="text-gray-400 font-mono mr-1.5">
+                      {log.earned_date?.slice(5).replace('-', '/')}
+                    </span>
+                    {log.user_id && memberNameMap.get(log.user_id) && (
+                      <span className="font-bold text-gray-900 mr-1">
+                        {memberNameMap.get(log.user_id)}
+                      </span>
+                    )}
+                    <span className="text-gray-600">{log.description}</span>
+                  </div>
+                  <span className="font-black text-emerald-700 shrink-0">+{log.points}</span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       {/* 🃏 히든 카드 역전 찬스 (전원 3회 이상 출석 시 최고점 x3배) */}
       <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3 space-y-1.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-extrabold text-purple-950 flex items-center gap-1">
-            <span>🃏</span> 히든 역전 치트키 (최고점 x3배)
+            <span>🃏</span> 히든 역전 치트키 (최고점 ×3배)
           </span>
-          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
-            hiddenCardStatus.isEligible ? 'bg-purple-600 text-white animate-pulse' : 'bg-purple-100 text-purple-800'
-          }`}>
-            {hiddenCardStatus.isEligible ? '해금 완료! ⚡' : `${hiddenCardStatus.currentQualified}/${hiddenCardStatus.total}명 완료`}
+          <span
+            className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
+              hiddenCardStatus.isEligible
+                ? 'bg-purple-600 text-white animate-pulse'
+                : 'bg-purple-100 text-purple-800'
+            }`}
+          >
+            {hiddenCardStatus.isEligible
+              ? '해금 완료! ⚡'
+              : `${hiddenCardStatus.currentQualified}/${hiddenCardStatus.total}명 완료`}
           </span>
         </div>
-        <p className="text-[10px] text-purple-800 leading-relaxed">
-          팀원 전원이 각자 3회 이상 달리면, 우리 팀의 단일 최고점수(완전체 50점 등)에 <strong>×3배</strong>를 곱해주는 초대형 역전 보너스가 터집니다!
+        <p className="text-[10px] text-purple-800 leading-relaxed break-keep">
+          팀원 전원이 12월 중 각자 3회 이상(3km↑) 달리면, 우리 팀의 단일 최고점수(완전체 60점 등)에{' '}
+          <strong>×3배</strong>를 곱해주는 초대형 역전 보너스가 터집니다!
         </p>
       </div>
 
-      {/* 팀원 현황 */}
+      {/* 팀원 출석 현황 */}
       <div className="space-y-2">
         <div className="flex justify-between items-center text-xs font-bold text-gray-700">
           <span>팀원 출석 현황 ({members.length}명)</span>
-          <span className="text-[10px] text-gray-400">인증 3회 이상 시 히든카드 기여</span>
+          <span className="text-[10px] text-gray-400">12월 3km↑ 기준</span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
-          {members.map((m) => (
-            <div key={m.user_id} className="flex items-center justify-between p-2 rounded-xl bg-gray-50 text-xs">
-              <div className="flex items-center gap-1.5 truncate">
-                <span className={`text-[9px] font-black px-1 py-0.2 rounded ${
-                  m.port_group === 1 ? 'bg-red-100 text-red-700' :
-                  m.port_group === 2 ? 'bg-orange-100 text-orange-700' :
-                  m.port_group === 3 ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'
-                }`}>
-                  P{m.port_group}
-                </span>
-                <span className="font-bold text-gray-900 truncate">{m.nickname}</span>
-                {m.is_captain && <span className="text-[9px] text-amber-600 font-extrabold">👑</span>}
+        <div className="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
+          {members.map((m) => {
+            const isMe = m.user_id === userId
+            return (
+              <div
+                key={m.user_id}
+                className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-xs ${
+                  isMe
+                    ? 'bg-[#CCFF00]/25 border border-[#b8e600]'
+                    : 'bg-gray-50 border border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-1 min-w-0">
+                  {m.is_captain && <span className="text-[10px] shrink-0">👑</span>}
+                  <span className="font-bold text-gray-900 truncate">{getPureName(m.nickname)}</span>
+                  {isMe && (
+                    <span className="text-[9px] font-black text-gray-900 bg-[#CCFF00] px-1 rounded shrink-0">
+                      나
+                    </span>
+                  )}
+                </div>
+                <div className="font-mono text-[10px] text-gray-500 shrink-0 ml-1">
+                  {m.run_count >= 3 ? (
+                    <span className="text-purple-600 font-bold">{m.run_count}회 ✓</span>
+                  ) : (
+                    <span>{m.run_count}/3</span>
+                  )}
+                </div>
               </div>
-              <div className="font-mono text-[10px] text-gray-500 shrink-0">
-                {m.run_count >= 3 ? (
-                  <span className="text-purple-600 font-bold">{m.run_count}회 ✓</span>
-                ) : (
-                  <span>{m.run_count}/3회</span>
-                )}
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
@@ -338,10 +435,11 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
             value={instaInput}
             onChange={(e) => setInstaInput(e.target.value)}
             disabled={team.insta_verified}
-            className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 placeholder-gray-400 outline-none"
+            className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 placeholder-gray-400 outline-none"
           />
           {!team.insta_verified && (
             <button
+              type="button"
               onClick={async () => {
                 const url = instaInput.trim()
                 if (!url) return alert('URL을 입력해주세요.')

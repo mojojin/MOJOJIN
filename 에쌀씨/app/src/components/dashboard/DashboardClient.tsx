@@ -138,6 +138,7 @@ export default function DashboardClient({
   const [dues, setDues] = useState<DuesRow | null>(initialDues || null)
   const [isDuesActionLoading, setIsDuesActionLoading] = useState(false)
   const [totalDistance, setTotalDistance] = useState<number>(totalDistanceKm)
+  const [challengeRefreshKey, setChallengeRefreshKey] = useState<number>(0)
 
   // 랭킹 및 경쟁 데이터 상태
   const [weeklyRanking, setWeeklyRanking] = useState<{ userId: string; nickname: string; distance: number; rank: number }[]>([])
@@ -419,6 +420,8 @@ export default function DashboardClient({
       setRecords(prev => prev.filter((r) => r.id !== id))
       // 누적거리도 갱신하여 개구리 색상 반영
       await fetchTotalDistance()
+      // 12월 챌린지 팀 점수/출석 즉시 재집계
+      setChallengeRefreshKey((k) => k + 1)
     } catch (err) {
       alert('기록 삭제 중 오류가 발생했습니다.')
     } finally {
@@ -618,7 +621,7 @@ export default function DashboardClient({
         })()}
 
         {/* 12월 원팀 챌린지 팀 대시보드 위젯 (팀 배정된 회원에게만 조용히 렌더링) */}
-        <ChallengeTeamCard userId={userId} />
+        <ChallengeTeamCard userId={userId} refreshKey={challengeRefreshKey} />
 
         {/* 회비 납부 기간 배너 (미납/대기인 경우에만 콤팩트 노출) */}
         {profile.role !== 'WAITING' && 
@@ -771,6 +774,7 @@ export default function DashboardClient({
                 onSuccess={() => {
                   setEditingRecord(null)
                   refreshRecords()
+                  setChallengeRefreshKey((k) => k + 1)
                 }}
                 onClose={() => {
                   setIsFormOpen(false)
