@@ -108,13 +108,18 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
           setInstaInput(teamData.insta_url || '')
           setChatInput(teamData.chat_url || '')
 
-          const formattedMembers: MemberStatus[] = (memberList || []).map((m: any) => ({
-            user_id: m.user_id,
-            nickname: m.profiles?.nickname || '러너',
-            port_group: m.port_group,
-            is_captain: m.is_captain,
-            run_count: runCounts[m.user_id] || 0,
-          }))
+          const formattedMembers: MemberStatus[] = (memberList || [])
+            .map((m: any) => ({
+              user_id: m.user_id,
+              nickname: m.profiles?.nickname || '러너',
+              port_group: m.port_group,
+              is_captain: Boolean(m.is_captain),
+              run_count: runCounts[m.user_id] || 0,
+            }))
+            .sort((a: MemberStatus, b: MemberStatus) => {
+              if (a.is_captain !== b.is_captain) return a.is_captain ? -1 : 1
+              return b.run_count - a.run_count
+            })
           setMembers(formattedMembers)
 
           // 히든카드 자격 계산
@@ -208,9 +213,12 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
             />
             <button
               onClick={async () => {
-                if (!chatInput.trim()) return alert('채팅방 링크를 입력해주세요.')
-                await supabase.from('challenge_teams').update({ chat_url: chatInput.trim() }).eq('id', team.id)
-                setTeam({ ...team, chat_url: chatInput.trim() })
+                const url = chatInput.trim()
+                if (!url) return alert('채팅방 링크를 입력해주세요.')
+                if (!/^https?:\/\//i.test(url)) return alert('올바른 링크(https://...) 형식으로 입력해주세요.')
+                const { error } = await supabase.from('challenge_teams').update({ chat_url: url }).eq('id', team.id)
+                if (error) return alert('저장에 실패했습니다: ' + error.message)
+                setTeam({ ...team, chat_url: url })
                 setIsEditingChat(false)
                 alert('팀 단톡방 링크가 등록되었습니다!')
               }}
@@ -317,11 +325,14 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
           {!team.insta_verified && (
             <button
               onClick={async () => {
-                if (!instaInput.trim()) return alert('URL을 입력해주세요.')
-                await supabase
+                const url = instaInput.trim()
+                if (!url) return alert('URL을 입력해주세요.')
+                if (!/^https?:\/\//i.test(url)) return alert('올바른 링크(https://...) 형식으로 입력해주세요.')
+                const { error } = await supabase
                   .from('challenge_teams')
-                  .update({ insta_url: instaInput.trim() })
+                  .update({ insta_url: url })
                   .eq('id', team.id)
+                if (error) return alert('제출에 실패했습니다: ' + error.message)
                 alert('팀 소개 인스타 링크가 등록되었습니다! 운영진 확인 후 +10점이 반영됩니다.')
               }}
               className="px-3 py-1.5 rounded-xl bg-gray-950 text-white text-xs font-bold shrink-0"

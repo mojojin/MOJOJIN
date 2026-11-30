@@ -285,12 +285,14 @@ ${commentPart}
       }
 
       // 12월 원팀 챌린지 백그라운드 자동 점수 판별 (오류 발생해도 기본 인증은 정상 완료)
+      setChallengeEarnedPoints([])
       processChallengePointsForRecord({
         userId,
         recordId: savedRecordId,
         distance: distNum,
         runDate,
         locationId: finalLocationId,
+        locationName: finalLocationName,
         isScheduledRun: runType === 'REGULAR',
         isHost,
       }).then((points) => {

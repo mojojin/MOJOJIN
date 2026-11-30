@@ -49,7 +49,7 @@ const tabs = [
   { id: 'inventory', label: '비품 관리', icon: '📦' },
   { id: 'suggestions', label: '건의함 관리', icon: '💡' },
   { id: 'notices', label: '공지 팝업', icon: '📢' },
-  { id: 'challenge', label: '12월 챌린지(테스트)', icon: '🏆' },
+  { id: 'challenge', label: '12월 챌린지', icon: '🏆' },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']

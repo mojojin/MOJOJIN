@@ -1,15 +1,23 @@
 /**
- * 12월 원팀 챌린지 점수 계산 엔진 (최종 확정 룰)
- * 1. 완주 및 벙 기준: 무조건 3.0km 이상이어야 모든 인증 및 점수 인정!
- * 2. 👑 팀 완전체(100%) 동반런: 대회 최고점 (+60점)
- * 3. 🥇 정기런 6회 이상 참여(개근) 필터링: 멤버당 +20점 (팀 점수 대형 기여)
- * 4. 🔥 하드캐리 점수: 한 달 내내(31일) 매일매일 3km 이상 달린 멤버 배출 시, 팀 완전체런의 1/3인 +20점 추가 지급!
- * 5. 정기런 개별 참가: +5점
- * 6. 5인 이상 벙(3km 이상): +3점 & 벙주: +2점
- * 7. LSD 장거리: 10km(+3점), 15km(+5점), 20km(+8점), 25km(+12점)
- * 8. 개인 기본 캡: 3~4.9km(+1점), 5km이상(+2점)
- * 9. 새벽런: +1점, 타팀 크로스런: +2점
- * 10. 히든 카드: 전원 3회 이상 인증 시 최고 단일 득점 x3배
+ * 12월 원팀 챌린지 점수 계산 엔진 (최종 확정 룰 - 2026.12.01 개막)
+ *
+ * 1. 완주 및 벙 최소 기준: 무조건 3.0km 이상이어야 모든 인증 및 점수 인정
+ * 2. 개인 기본 출석 (1인 1일 최대 3점 캡 / 에이스 독식 차단):
+ *    - 3.0 ~ 4.9km: 출석점수 +1점 (총 1점)
+ *    - 5.0km 이상: 출석점수 +1점 + 거리상한캡 +2점 (총 3점)
+ * 3. ⚡ 팀 LSD 장거리 훈련 보너스 (2인 이상 같은 팀원과 같은 날짜+같은 장소 동반 인증 시에만 지급!):
+ *    - 10km 이상: +3점
+ *    - 15km 이상: +5점
+ *    - 20km 이상 (하프): +8점
+ *    - 25km 이상 (초장거리): +12점
+ * 4. 🥇 공식 정기런 참석: +5점
+ * 5. 🔥 5인 이상 대규모 벙 (3km 이상): +3점 & 벙주: +2점
+ * 6. 🌅 새벽런 (05:00~08:30): +1점
+ * 7. 🤝 타 팀원과의 크로스런: +2점
+ * 8. 👑 팀 완전체(100%) 동반런: 대회 최고점 +60점 (대회 중 1회)
+ * 9. 🥇 정기런 6회 이상 개근 보너스: 멤버당 +20점
+ * 10. 🔥 하드캐리 (31일 매일 3km): 멤버당 +20점
+ * 11. 🃏 히든 카드 (전원 3회 이상): 단일 최고점 × 3배
  */
 
 export interface PointRuleResult {
@@ -18,46 +26,95 @@ export interface PointRuleResult {
   description: string
 }
 
-interface RunValidationContext {
+export interface SameLocationRunner {
   userId: string
+  teamId?: string
+  distance?: number
+}
+
+export interface RunValidationContext {
+  userId: string
+  userTeamId?: string
   distance: number
   runDate: string // YYYY-MM-DD
   runTime?: string // HH:mm:ss
   locationId?: string
   isScheduledRun?: boolean // 정기런 여부
   isHost?: boolean // 벙 개설자(호스트) 여부
-  sameLocationRunnersToday?: { userId: string; teamId?: string; distance?: number }[]
-  alreadyScoredToday?: boolean
+  sameLocationRunnersToday?: SameLocationRunner[]
+  alreadyAwardedRulesToday?: string[] // 오늘 이미 적립된 rule_type 목록 (중복 방지)
+  alreadyScoredToday?: boolean // 하위 호환용
+  alreadyHasPerfectRun?: boolean // 대회 기간 중 이미 완전체(+60) 획득 여부
   myTeamMemberIds?: string[]
+}
+
+/**
+ * 거리에 따른 LSD 보너스 룰 반환 (2인 이상 같은 팀원 동반 시에만 호출)
+ */
+export function getLsdBonusForDistance(distance: number): PointRuleResult | null {
+  if (distance >= 25.0) {
+    return {
+      rule_type: 'LSD_25K',
+      points: 12,
+      description: '⚡ 팀 25km 초장거리 LSD 동반 완주 (+12점)',
+    }
+  }
+  if (distance >= 20.0) {
+    return {
+      rule_type: 'LSD_20K',
+      points: 8,
+      description: '⚡ 팀 20km 하프 LSD 동반 완주 (+8점)',
+    }
+  }
+  if (distance >= 15.0) {
+    return {
+      rule_type: 'LSD_15K',
+      points: 5,
+      description: '⚡ 팀 15km 중장거리 LSD 동반 완주 (+5점)',
+    }
+  }
+  if (distance >= 10.0) {
+    return {
+      rule_type: 'LSD_10K',
+      points: 3,
+      description: '⚡ 팀 10km 장거리 LSD 동반 완주 (+3점)',
+    }
+  }
+  return null
 }
 
 export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResult[] {
   const results: PointRuleResult[] = []
 
   // 1. [원칙] 모든 러닝 완주 및 벙 인정 기준은 3.0km 이상!
-  if (ctx.distance < 3.0) {
+  if (!Number.isFinite(ctx.distance) || ctx.distance < 3.0) {
     return results
   }
 
-  // 2. 개인 런 기본 점수 (1일 1회 한정)
-  if (!ctx.alreadyScoredToday) {
-    if (ctx.distance >= 5.0) {
-      results.push({
-        rule_type: 'DISTANCE_CAP',
-        points: 2,
-        description: '5km 이상 완주 (+2점)',
-      })
-    } else {
-      results.push({
-        rule_type: 'BASE_RUN',
-        points: 1,
-        description: '3km 이상 기본 완주 (+1점)',
-      })
-    }
+  const awarded = new Set<string>(ctx.alreadyAwardedRulesToday || [])
+  if (ctx.alreadyScoredToday) {
+    awarded.add('BASE_RUN')
+    awarded.add('DISTANCE_CAP')
   }
 
-  // 3. 🥇 정기런(공식 런) 참석 보너스 (+5점)
-  if (ctx.isScheduledRun) {
+  // 2. 개인 기본 출석 & 거리 상한 캡 (1인 1일 최대 3점: 출석 1점 + 5km 이상 캡 2점)
+  if (!awarded.has('BASE_RUN')) {
+    results.push({
+      rule_type: 'BASE_RUN',
+      points: 1,
+      description: '기본 출석런 3km 이상 (+1점)',
+    })
+  }
+  if (ctx.distance >= 5.0 && !awarded.has('DISTANCE_CAP')) {
+    results.push({
+      rule_type: 'DISTANCE_CAP',
+      points: 2,
+      description: '개인 거리 상한 캡 5km 이상 (+2점)',
+    })
+  }
+
+  // 3. 🥇 정기런(공식 런) 참석 보너스 (+5점, 당일 1회)
+  if (ctx.isScheduledRun && !awarded.has('REGULAR_RUN')) {
     results.push({
       rule_type: 'REGULAR_RUN',
       points: 5,
@@ -65,68 +122,75 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     })
   }
 
-  // 4. 🔥 5인 이상 대규모 벙 동반런 (+3점) - 기준 3.0km 이상
-  const groupCount = ctx.sameLocationRunnersToday?.length || 0
-  if (groupCount >= 5) {
+  // 유효한 동일 장소 러너 목록 (3km 이상만 인정)
+  const validSameLocRunners = (ctx.sameLocationRunnersToday || []).filter(
+    (r) => r.distance === undefined || r.distance >= 3.0
+  )
+
+  // 4. 🔥 5인 이상 대규모 벙 동반런 (+3점) - 기준 3.0km 이상, 당일 1회
+  const groupCount = validSameLocRunners.length
+  if (groupCount >= 5 && !awarded.has('GATHERING_5PLUS')) {
     results.push({
       rule_type: 'GATHERING_5PLUS',
       points: 3,
       description: `🔥 5인 이상 대규모 벙 완주 (${groupCount}명 모임) (+3점)`,
     })
-
-    // 5. 5인 이상 벙 주최자(벙주) 리더 보너스 (+2점)
-    if (ctx.isHost) {
-      results.push({
-        rule_type: 'HOST_5PLUS',
-        points: 2,
-        description: '👑 5인 이상 벙 주최 벙주 보너스 (+2점)',
-      })
-    }
   }
 
-  // 6. 🏃‍♂️ 장거리 훈련(LSD) 단체/개인 점수 차등 부여 (수정: 10km +1점 / 20km +2점 / 25km +3점)
-  if (ctx.distance >= 25.0) {
+  // 5. 5인 이상 벙 주최자(벙주) 리더 보너스 (+2점, 당일 1회)
+  if (ctx.isHost && groupCount >= 5 && !awarded.has('HOST_5PLUS')) {
     results.push({
-      rule_type: 'LSD_25K',
-      points: 3,
-      description: '⚡ 25km 초장거리 LSD 완주 보너스 (+3점)',
-    })
-  } else if (ctx.distance >= 20.0) {
-    results.push({
-      rule_type: 'LSD_20K',
+      rule_type: 'HOST_5PLUS',
       points: 2,
-      description: '⚡ 20km 장거리 하프 완주 보너스 (+2점)',
-    })
-  } else if (ctx.distance >= 10.0) {
-    results.push({
-      rule_type: 'LSD_10K',
-      points: 1,
-      description: '⚡ 10km 장거리 완주 보너스 (+1점)',
+      description: '👑 5인 이상 벙 주최 벙주 보너스 (+2점)',
     })
   }
 
-  // 7. 미라클 모닝 / 새벽런 (05:00 ~ 08:30) (+1점)
-  if (ctx.runTime) {
-    const hour = parseInt(ctx.runTime.split(':')[0], 10)
-    const minute = parseInt(ctx.runTime.split(':')[1] || '0', 10)
-    const totalMinutes = hour * 60 + minute
-    if (totalMinutes >= 300 && totalMinutes <= 510) {
-      results.push({
-        rule_type: 'MORNING',
-        points: 1,
-        description: '새벽런 보너스 (05:00~08:30) (+1점)',
-      })
+  // 6. ⚡ 팀 LSD 장거리 훈련 보너스 (2인 이상 같은 팀원이 같은 날짜+같은 장소 동반 인증 시에만 지급!)
+  // 혼자 11km를 뛰면 개인점수 3점(출석1 + 거리캡2)만 획득, LSD 보너스는 0점!
+  const sameTeamAtLocation = ctx.userTeamId
+    ? validSameLocRunners.filter((r) => r.teamId === ctx.userTeamId)
+    : []
+  const hasTeammateAtSameLocation = sameTeamAtLocation.length >= 2
+
+  const hasAnyLsdToday =
+    awarded.has('LSD_10K') ||
+    awarded.has('LSD_15K') ||
+    awarded.has('LSD_20K') ||
+    awarded.has('LSD_25K')
+
+  if (hasTeammateAtSameLocation && !hasAnyLsdToday) {
+    const lsdBonus = getLsdBonusForDistance(ctx.distance)
+    if (lsdBonus) {
+      results.push(lsdBonus)
     }
   }
 
-  // 8. 크로스 런 (타 팀원과의 동반런) (+2점)
-  if (ctx.sameLocationRunnersToday && ctx.sameLocationRunnersToday.length >= 2) {
-    const otherTeams = new Set(
-      ctx.sameLocationRunnersToday
+  // 7. 미라클 모닝 / 새벽런 (05:00 ~ 08:30) (+1점, 당일 1회)
+  if (ctx.runTime && !awarded.has('MORNING')) {
+    const parts = ctx.runTime.split(':')
+    const hour = parseInt(parts[0], 10)
+    const minute = parseInt(parts[1] || '0', 10)
+    if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
+      const totalMinutes = hour * 60 + minute
+      if (totalMinutes >= 300 && totalMinutes <= 510) {
+        results.push({
+          rule_type: 'MORNING',
+          points: 1,
+          description: '새벽런 보너스 (05:00~08:30) (+1점)',
+        })
+      }
+    }
+  }
+
+  // 8. 크로스 런 (타 팀원과의 동반런) (+2점, 당일 1회)
+  if (validSameLocRunners.length >= 2 && !awarded.has('CROSS_RUN')) {
+    const distinctTeams = new Set(
+      validSameLocRunners
         .map((r) => r.teamId)
         .filter((t): t is string => Boolean(t))
     )
-    if (otherTeams.size >= 2) {
+    if (distinctTeams.size >= 2) {
       results.push({
         rule_type: 'CROSS_RUN',
         points: 2,
@@ -135,9 +199,14 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     }
   }
 
-  // 9. 👑 팀 완전체(100%) 동반런 (대회 최고점 +60점!)
-  if (ctx.myTeamMemberIds && ctx.myTeamMemberIds.length > 0 && ctx.sameLocationRunnersToday) {
-    const presentUserIds = new Set(ctx.sameLocationRunnersToday.map((r) => r.userId))
+  // 9. 👑 팀 완전체(100%) 동반런 (대회 최고점 +60점, 대회 중 팀당 1회)
+  if (
+    !ctx.alreadyHasPerfectRun &&
+    ctx.myTeamMemberIds &&
+    ctx.myTeamMemberIds.length > 0 &&
+    validSameLocRunners.length > 0
+  ) {
+    const presentUserIds = new Set(validSameLocRunners.map((r) => r.userId))
     const isAllPresent = ctx.myTeamMemberIds.every((id) => presentUserIds.has(id))
     if (isAllPresent) {
       results.push({
@@ -157,11 +226,10 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
  * 그 멤버가 속한 팀에 대형 개근 보너스 (+20점/인당)를 부여합니다.
  */
 export function calculateRegularRunAttendanceBonus(
-  memberScheduledRunCounts: Record<string, number> // 팀원별 정기런 참석 횟수
+  memberScheduledRunCounts: Record<string, number>
 ): { qualifiedCount: number; bonusPoints: number } {
   let count = 0
   Object.values(memberScheduledRunCounts).forEach((attended) => {
-    // 6회 이상 참여 시 필터링 통과
     if (attended >= 6) {
       count++
     }
@@ -169,7 +237,7 @@ export function calculateRegularRunAttendanceBonus(
 
   return {
     qualifiedCount: count,
-    bonusPoints: count * 20, // 6회 이상 개근 멤버 1명당 팀에 +20점 부여
+    bonusPoints: count * 20,
   }
 }
 
@@ -177,14 +245,12 @@ export function calculateRegularRunAttendanceBonus(
  * 🔥 [하드캐리 보너스]
  * 한 달(31일) 동안 '하루도 빠짐없이 매일매일 3km 이상' 달린 철인 멤버 배출 시,
  * 팀 완전체런(60점)의 1/3인 대형 보너스 (+20점/인당)를 팀에 추가 부여합니다.
- * @param memberDailyActiveDays 팀원별 3km 이상 달린 일수 (최대 31일)
  */
 export function calculateHardCarryBonus(
   memberDailyActiveDays: Record<string, number>
 ): { hardCarryCount: number; bonusPoints: number } {
   let count = 0
   Object.values(memberDailyActiveDays).forEach((days) => {
-    // 12월 31일 한 달 내내 매일 인증 (31일)
     if (days >= 31) {
       count++
     }
@@ -192,7 +258,7 @@ export function calculateHardCarryBonus(
 
   return {
     hardCarryCount: count,
-    bonusPoints: count * 20, // 팀 완전체(60점)의 1/3 = +20점 부여
+    bonusPoints: count * 20,
   }
 }
 
@@ -204,6 +270,9 @@ export function checkHiddenCardBonus(
   memberRunCounts: Record<string, number>,
   currentScoreLogs: { points: number; rule_type: string }[]
 ): { isEligible: boolean; bonusPoints: number; highestPoint: number } {
+  if (teamMemberCount <= 0) {
+    return { isEligible: false, bonusPoints: 0, highestPoint: 0 }
+  }
   const activeRunnerIds = Object.keys(memberRunCounts)
   if (activeRunnerIds.length < teamMemberCount) {
     return { isEligible: false, bonusPoints: 0, highestPoint: 0 }

@@ -1,5 +1,10 @@
 import { createClient } from '@/lib/supabase/client'
-import { evaluateRunningPoints, PointRuleResult } from './challengeRules'
+import {
+  evaluateRunningPoints,
+  getLsdBonusForDistance,
+  PointRuleResult,
+  SameLocationRunner,
+} from './challengeRules'
 
 interface ProcessRunParams {
   userId: string
@@ -7,20 +12,33 @@ interface ProcessRunParams {
   distance: number
   runDate: string // YYYY-MM-DD
   locationId?: string | null
+  locationName?: string | null
   isScheduledRun?: boolean
   isHost?: boolean
 }
 
+const LSD_RULES = ['LSD_10K', 'LSD_15K', 'LSD_20K', 'LSD_25K']
+
 /**
  * 러닝 인증 완료 시 챌린지 점수 자동 적립 파이프라인
- * - 12월 이벤트 기간(2026-12-01 ~ 2026-12-31) 내 기록이거나,
- *   시스템에 등록된 챌린지 팀 멤버일 경우에만 작동합니다.
+ * - 12월 이벤트 기간(2026-12-01 ~ 2026-12-31) 내 기록 & 챌린지 팀 멤버일 경우에만 작동
+ * - 2인 이상 같은 팀원이 같은 장소에서 장거리(10/15/20/25km)를 뛴 경우,
+ *   먼저 인증한 팀원에게도 LSD 보너스를 자동 소급 적립합니다.
+ * - 5인 이상 벙 / 타팀 크로스런 조건이 뒤늦게 충족될 때도 먼저 인증한 러너들에게 소급 적립합니다.
  * - 실패하더라도 기본 인증 플로우를 방해하지 않도록 에러는 안전하게 catch 처리합니다.
  */
 export async function processChallengePointsForRecord(
   params: ProcessRunParams
 ): Promise<PointRuleResult[]> {
   try {
+    // 0. 기본 입력값 방어 (거리 3.0km 미만 또는 12월 외 기간 즉시 통과)
+    if (!Number.isFinite(params.distance) || params.distance < 3.0) {
+      return []
+    }
+    if (!params.runDate || params.runDate < '2026-12-01' || params.runDate > '2026-12-31') {
+      return []
+    }
+
     const supabase = createClient() as any
 
     // 1. 해당 유저의 챌린지 팀 소속 여부 확인
@@ -31,52 +49,77 @@ export async function processChallengePointsForRecord(
       .maybeSingle()
 
     if (!memberData?.team_id) {
-      // 아직 팀에 소속되지 않았거나 챌린지 미참여자는 통과
       return []
     }
 
-    // 1-1. 날짜 필터링: 12월 챌린지 기간(2026-12-01 ~ 2026-12-31)이 아닌 기록은 챌린지 점수 적립 제외
-    if (params.runDate < '2026-12-01' || params.runDate > '2026-12-31') {
-      return []
-    }
+    const teamId: string = memberData.team_id
 
-    const teamId = memberData.team_id
+    // 2. 오늘 이 유저가 이미 적립받은 챌린지 룰 목록 & 우리 팀의 완전체(1회 한정) 사용 여부 조회
+    const [{ data: todayLogs }, { data: perfectLogs }] = await Promise.all([
+      supabase
+        .from('challenge_score_logs')
+        .select('id, rule_type')
+        .eq('user_id', params.userId)
+        .eq('earned_date', params.runDate),
+      supabase
+        .from('challenge_score_logs')
+        .select('id')
+        .eq('team_id', teamId)
+        .eq('rule_type', 'PERFECT_RUN')
+        .limit(1),
+    ])
 
-    // 2. 오늘 이 유저가 이미 적립받은 챌린지 기본 점수가 있는지 확인
-    const { data: todayLogs } = await supabase
-      .from('challenge_score_logs')
-      .select('id, rule_type')
-      .eq('user_id', params.userId)
-      .eq('earned_date', params.runDate)
+    const alreadyAwardedRulesToday: string[] = (todayLogs || []).map((l: any) => l.rule_type)
+    const alreadyHasPerfectRun = Boolean(perfectLogs && perfectLogs.length > 0)
 
-    const alreadyScoredToday = Boolean(
-      todayLogs &&
-        todayLogs.some((l: any) =>
-          ['BASE_RUN', 'DISTANCE_CAP'].includes(l.rule_type)
-        )
-    )
+    // 3. 같은 날, 같은 장소에서 3km 이상 달린 전체 러너들 조회 (팀 LSD / 5인 벙 / 크로스런 / 완전체 판별)
+    let sameLocationRunnersToday: SameLocationRunner[] = []
+    const cleanLocName = params.locationName?.trim() || ''
 
-    // 3. 같은 날, 같은 장소에서 달린 다른 러너들 조회 (3인 벙 / 크로스런 판별)
-    let sameLocationRunnersToday: { userId: string; teamId?: string }[] = []
-    if (params.locationId) {
-      const { data: sameRuns } = await supabase
+    if (params.locationId || cleanLocName) {
+      let query = supabase
         .from('running_records')
-        .select('user_id')
+        .select('user_id, distance_km')
         .eq('run_date', params.runDate)
-        .eq('location_id', params.locationId)
+        .gte('distance_km', 3.0)
 
-      if (sameRuns && sameRuns.length > 0) {
-        const userIds = Array.from(new Set(sameRuns.map((r: any) => r.user_id)))
-        // 이 유저들의 팀 매핑 정보 조회
+      if (params.locationId) {
+        query = query.eq('location_id', params.locationId)
+      } else {
+        query = query.is('location_id', null).eq('location_name_snapshot', cleanLocName)
+      }
+
+      const { data: sameRuns } = await query
+
+      // 러너별 당일 해당 장소 최대 거리 집계 (본인 현재 인증 포함)
+      const runnerMaxDist = new Map<string, number>()
+      ;(sameRuns || []).forEach((r: any) => {
+        const d = Number(r.distance_km || 0)
+        if (d >= 3.0) {
+          runnerMaxDist.set(r.user_id, Math.max(runnerMaxDist.get(r.user_id) || 0, d))
+        }
+      })
+      // 현재 방금 등록한 본인 기록도 확실히 포함
+      runnerMaxDist.set(
+        params.userId,
+        Math.max(runnerMaxDist.get(params.userId) || 0, params.distance)
+      )
+
+      const userIds = Array.from(runnerMaxDist.keys())
+      if (userIds.length > 0) {
         const { data: teamMappings } = await supabase
           .from('challenge_team_members')
           .select('user_id, team_id')
           .in('user_id', userIds)
 
-        const teamMap = new Map((teamMappings || []).map((m: any) => [m.user_id, m.team_id]))
+        const teamMap = new Map<string, string>(
+          (teamMappings || []).map((m: any) => [m.user_id, m.team_id])
+        )
+
         sameLocationRunnersToday = userIds.map((uid) => ({
-          userId: uid as string,
-          teamId: teamMap.get(uid) as string | undefined,
+          userId: uid,
+          teamId: teamMap.get(uid),
+          distance: runnerMaxDist.get(uid) || 0,
         }))
       }
     }
@@ -89,36 +132,119 @@ export async function processChallengePointsForRecord(
 
     const myTeamMemberIds = (teamMembers || []).map((m: any) => m.user_id as string)
 
-    // 5. 룰 엔진 평가
+    // 5. 현재 인증한 본인 점수 평가 (KST 기준 현재 시각)
+    const kstTime = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(11, 19)
     const points = evaluateRunningPoints({
       userId: params.userId,
+      userTeamId: teamId,
       distance: params.distance,
       runDate: params.runDate,
-      runTime: new Date().toTimeString().slice(0, 8),
+      runTime: kstTime,
       locationId: params.locationId || undefined,
       isScheduledRun: params.isScheduledRun,
       isHost: params.isHost,
       sameLocationRunnersToday,
-      alreadyScoredToday,
+      alreadyAwardedRulesToday,
+      alreadyHasPerfectRun,
       myTeamMemberIds,
     })
 
-    if (points.length === 0) {
-      return []
+    // 6. 본인 점수 로그 DB 적립
+    if (points.length > 0) {
+      const inserts = points.map((p) => ({
+        team_id: teamId,
+        user_id: params.userId,
+        record_id: params.recordId || null,
+        rule_type: p.rule_type,
+        points: p.points,
+        description: p.description,
+        earned_date: params.runDate,
+      }))
+
+      await supabase.from('challenge_score_logs').insert(inserts)
     }
 
-    // 6. DB 점수 로그 테이블에 일괄 적립
-    const inserts = points.map((p) => ({
-      team_id: teamId,
-      user_id: params.userId,
-      record_id: params.recordId || null,
-      rule_type: p.rule_type,
-      points: p.points,
-      description: p.description,
-      earned_date: params.runDate,
-    }))
+    // 7. [소급 적립] 같은 장소에 먼저 인증했던 다른 러너들의 조건 충족 시 자동 소급 지급
+    // (예: 박병진이 11km 먼저 인증 -> 이후 김규오가 11km 인증 시 박병진에게도 LSD +3점 자동 소급!)
+    const otherRunners = sameLocationRunnersToday.filter(
+      (r) => r.userId !== params.userId && Boolean(r.teamId)
+    )
 
-    await supabase.from('challenge_score_logs').insert(inserts)
+    if (otherRunners.length > 0) {
+      const otherIds = otherRunners.map((r) => r.userId)
+      const { data: otherLogs } = await supabase
+        .from('challenge_score_logs')
+        .select('user_id, rule_type')
+        .in('user_id', otherIds)
+        .eq('earned_date', params.runDate)
+
+      const otherRulesMap = new Map<string, Set<string>>()
+      ;(otherLogs || []).forEach((l: any) => {
+        if (!otherRulesMap.has(l.user_id)) otherRulesMap.set(l.user_id, new Set())
+        otherRulesMap.get(l.user_id)!.add(l.rule_type)
+      })
+
+      const retroInserts: any[] = []
+      const sameTeamCount = sameLocationRunnersToday.filter((r) => r.teamId === teamId).length
+      const distinctTeamsCount = new Set(
+        sameLocationRunnersToday.map((r) => r.teamId).filter(Boolean)
+      ).size
+      const totalGroupCount = sameLocationRunnersToday.length
+
+      for (const other of otherRunners) {
+        const existing = otherRulesMap.get(other.userId) || new Set<string>()
+        const otherTeamId = other.teamId!
+
+        // 7-1. 같은 팀 2인 이상 동반 LSD 소급 지급
+        if (otherTeamId === teamId && sameTeamCount >= 2) {
+          const alreadyHasLsd = LSD_RULES.some((r) => existing.has(r))
+          if (!alreadyHasLsd && (other.distance || 0) >= 10.0) {
+            const lsd = getLsdBonusForDistance(other.distance || 0)
+            if (lsd) {
+              retroInserts.push({
+                team_id: otherTeamId,
+                user_id: other.userId,
+                record_id: null,
+                rule_type: lsd.rule_type,
+                points: lsd.points,
+                description: `${lsd.description} (동반 인증 소급)`,
+                earned_date: params.runDate,
+              })
+            }
+          }
+        }
+
+        // 7-2. 5인 이상 대규모 벙 소급 지급
+        if (totalGroupCount >= 5 && !existing.has('GATHERING_5PLUS')) {
+          retroInserts.push({
+            team_id: otherTeamId,
+            user_id: other.userId,
+            record_id: null,
+            rule_type: 'GATHERING_5PLUS',
+            points: 3,
+            description: `🔥 5인 이상 대규모 벙 완주 (${totalGroupCount}명 모임) (+3점) (소급)`,
+            earned_date: params.runDate,
+          })
+        }
+
+        // 7-3. 타 팀원과의 크로스런 소급 지급
+        if (distinctTeamsCount >= 2 && !existing.has('CROSS_RUN')) {
+          retroInserts.push({
+            team_id: otherTeamId,
+            user_id: other.userId,
+            record_id: null,
+            rule_type: 'CROSS_RUN',
+            points: 2,
+            description: '타 팀원과의 크로스런 화합 보너스 (+2점) (소급)',
+            earned_date: params.runDate,
+          })
+        }
+      }
+
+      if (retroInserts.length > 0) {
+        await supabase.from('challenge_score_logs').insert(retroInserts)
+      }
+    }
 
     return points
   } catch (err) {
