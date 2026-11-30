@@ -26,8 +26,12 @@ interface MemberStatus {
   run_count: number
 }
 
+// 2026년 12월 1일 00:00:00 KST 정각 자동 오픈 기준 시각
+const CHALLENGE_LAUNCH_AT_MS = new Date('2026-12-01T00:00:00+09:00').getTime()
+
 /**
  * 12월 원팀 챌린지 모바일 전용 위젯
+ * - 2026-12-01 00:00:00 KST 정각에 자동으로 활성화되어 노출됩니다.
  * - 소속 팀 점수 & 150점 컷오프 게이지
  * - 팀 오픈채팅방 바로가기 링크 등록 및 접속
  * - 인스타 피드 링크 등록
@@ -35,6 +39,7 @@ interface MemberStatus {
  */
 export default function ChallengeTeamCard({ userId }: { userId: string }) {
   const supabase = createClient() as any
+  const [isLaunched, setIsLaunched] = useState<boolean>(() => Date.now() >= CHALLENGE_LAUNCH_AT_MS)
   const [team, setTeam] = useState<TeamInfo | null>(null)
   const [members, setMembers] = useState<MemberStatus[]>([])
   const [teamTotalPoints, setTeamTotalPoints] = useState<number>(0)
@@ -49,7 +54,20 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
     bonusPoints: 0,
   })
 
+  // 12월 1일 00:00 KST 정각 자동 오픈 타이머
   useEffect(() => {
+    if (isLaunched) return
+    const remainingMs = CHALLENGE_LAUNCH_AT_MS - Date.now()
+    if (remainingMs <= 0) {
+      setIsLaunched(true)
+      return
+    }
+    const timer = setTimeout(() => setIsLaunched(true), remainingMs + 100)
+    return () => clearTimeout(timer)
+  }, [isLaunched])
+
+  useEffect(() => {
+    if (!isLaunched) return
     let alive = true
 
     async function loadTeamData() {
@@ -143,9 +161,9 @@ export default function ChallengeTeamCard({ userId }: { userId: string }) {
 
     loadTeamData()
     return () => { alive = false }
-  }, [userId])
+  }, [userId, isLaunched])
 
-  if (loading || !team) return null
+  if (!isLaunched || loading || !team) return null
 
   const progressPercent = Math.min(100, Math.round((teamTotalPoints / 150) * 100))
 
