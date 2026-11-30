@@ -199,11 +199,11 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     }
   }
 
-  // 9. 👑 팀 완전체(100%) 동반런 (대회 최고점 +60점, 대회 중 팀당 1회)
+  // 9. 👑 팀 완전체(100%) 동반런 (대회 최고점 +60점, 대회 중 팀당 1회, 2인 이상 팀 기준)
   if (
     !ctx.alreadyHasPerfectRun &&
     ctx.myTeamMemberIds &&
-    ctx.myTeamMemberIds.length > 0 &&
+    ctx.myTeamMemberIds.length >= 2 &&
     validSameLocRunners.length > 0
   ) {
     const presentUserIds = new Set(validSameLocRunners.map((r) => r.userId))

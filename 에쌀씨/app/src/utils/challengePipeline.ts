@@ -132,8 +132,11 @@ export async function processChallengePointsForRecord(
 
     const myTeamMemberIds = (teamMembers || []).map((m: any) => m.user_id as string)
 
-    // 5. 현재 인증한 본인 점수 평가 (KST 기준 현재 시각)
-    const kstTime = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(11, 19)
+    // 5. 현재 인증한 본인 점수 평가 (KST 기준 현재 시각 — 새벽런은 당일 인증일 때만 인정)
+    const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000)
+    const todayKst = kstNow.toISOString().slice(0, 10)
+    const kstTime = params.runDate === todayKst ? kstNow.toISOString().slice(11, 19) : undefined
+
     const points = evaluateRunningPoints({
       userId: params.userId,
       userTeamId: teamId,
@@ -150,17 +153,35 @@ export async function processChallengePointsForRecord(
     })
 
     // 6. 본인 점수 로그 DB 적립
-    if (points.length > 0) {
-      const inserts = points.map((p) => ({
+    const inserts: any[] = points.map((p) => ({
+      team_id: teamId,
+      user_id: params.userId,
+      record_id: params.recordId || null,
+      rule_type: p.rule_type,
+      points: p.points,
+      description: p.description,
+      earned_date: params.runDate,
+    }))
+
+    // 벙주(isHost)가 5명 모이기 전에 먼저 인증한 경우, 0점 마커를 남겨 5번째 러너 인증 시 +2점 자동 소급
+    if (
+      params.isHost &&
+      sameLocationRunnersToday.length < 5 &&
+      !alreadyAwardedRulesToday.includes('HOST_5PLUS') &&
+      !alreadyAwardedRulesToday.includes('HOST_PENDING')
+    ) {
+      inserts.push({
         team_id: teamId,
         user_id: params.userId,
         record_id: params.recordId || null,
-        rule_type: p.rule_type,
-        points: p.points,
-        description: p.description,
+        rule_type: 'HOST_PENDING',
+        points: 0,
+        description: '벙주 사전 등록 (5인 달성 시 +2점 소급)',
         earned_date: params.runDate,
-      }))
+      })
+    }
 
+    if (inserts.length > 0) {
       await supabase.from('challenge_score_logs').insert(inserts)
     }
 
@@ -214,7 +235,7 @@ export async function processChallengePointsForRecord(
           }
         }
 
-        // 7-2. 5인 이상 대규모 벙 소급 지급
+        // 7-2. 5인 이상 대규모 벙 소급 지급 (+ 벙주 선인증 소급 지급)
         if (totalGroupCount >= 5 && !existing.has('GATHERING_5PLUS')) {
           retroInserts.push({
             team_id: otherTeamId,
@@ -223,6 +244,17 @@ export async function processChallengePointsForRecord(
             rule_type: 'GATHERING_5PLUS',
             points: 3,
             description: `🔥 5인 이상 대규모 벙 완주 (${totalGroupCount}명 모임) (+3점) (소급)`,
+            earned_date: params.runDate,
+          })
+        }
+        if (totalGroupCount >= 5 && existing.has('HOST_PENDING') && !existing.has('HOST_5PLUS')) {
+          retroInserts.push({
+            team_id: otherTeamId,
+            user_id: other.userId,
+            record_id: null,
+            rule_type: 'HOST_5PLUS',
+            points: 2,
+            description: '👑 5인 이상 벙 주최 벙주 보너스 (+2점) (소급)',
             earned_date: params.runDate,
           })
         }

@@ -141,7 +141,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
         if (alive && teamData) {
           setTeam(teamData)
           setTeamTotalPoints(total)
-          setRecentLogs((scoreLogs || []).slice(0, 15))
+          setRecentLogs((scoreLogs || []).filter((l: any) => (l.points || 0) > 0).slice(0, 15))
           setInstaInput(teamData.insta_url || '')
           setChatInput(teamData.chat_url || '')
 
