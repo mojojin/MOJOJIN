@@ -64,24 +64,31 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
   // 2-1. 공지된 확정 팀 명단(8개 팀) 불러오기
   const handleLoadConfirmedTeams = () => {
     const profileMap = new Map<string, Profile>()
+    const prefixMap = new Map<string, Profile>()
     profiles.forEach((p) => {
-      profileMap.set(p.nickname.trim(), p)
+      const full = p.nickname.trim()
+      profileMap.set(full, p)
+      const namePart = full.split('/')[0].trim()
+      if (!prefixMap.has(namePart)) {
+        prefixMap.set(namePart, p)
+      }
     })
 
     const loadedTeams: DraftTeam[] = CONFIRMED_CHALLENGE_TEAMS.map((t, idx) => {
       const members = t.memberNicknames.map((rawNick, mIdx) => {
         const isBonus = rawNick.includes('(깍두기)')
         const cleanNick = rawNick.replace('(깍두기)', '').trim()
-        const matchedProfile = profileMap.get(cleanNick)
+        const nameOnly = cleanNick.split('/')[0].trim()
+        const matchedProfile = profileMap.get(cleanNick) || prefixMap.get(nameOnly)
 
         return {
           user_id: matchedProfile?.id || `temp_${idx}_${mIdx}`,
-          nickname: cleanNick,
+          nickname: matchedProfile?.nickname || cleanNick,
           role: matchedProfile?.role || 'REGULAR',
           total_distance: 0,
           run_count: 0,
           score: 100,
-          port_group: (mIdx < 4 ? 1 : mIdx < 8 ? 2 : mIdx < 12 ? 3 : 4) as (1 | 2 | 3 | 4),
+          port_group: (mIdx === 0 ? 1 : mIdx < 4 ? 1 : mIdx < 8 ? 2 : mIdx < 12 ? 3 : 4) as (1 | 2 | 3 | 4),
           is_bonus_pick: isBonus,
           can_be_captain: true,
         }
