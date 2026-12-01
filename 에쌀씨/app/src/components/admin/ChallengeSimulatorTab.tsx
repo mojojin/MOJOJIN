@@ -238,6 +238,61 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
     }
   }
 
+  // [실시간 DB] 개인런에 잘못 적립된 5인벙/화합/LSD 점수만 일괄 정리
+  const handleCleanPersonalGroupMistakes = async () => {
+    if (!confirm('개인런(PERSONAL) 기록에 잘못 들어간 5인 벙·크로스런·팀 LSD 점수를 자동 검사하여 정리하시겠습니까?\n(정상적인 개인 기본/거리캡 점수 및 실제 정기런/벙 점수는 그대로 유지됩니다)')) {
+      return
+    }
+    try {
+      const groupRules = [
+        'GATHERING_5PLUS',
+        'HOST_5PLUS',
+        'HOST_PENDING',
+        'CROSS_RUN',
+        'LSD_10K',
+        'LSD_15K',
+        'LSD_20K',
+        'LSD_25K',
+        'PERFECT_RUN',
+      ]
+      const [{ data: groupLogs }, { data: regularRuns }] = await Promise.all([
+        supabase
+          .from('challenge_score_logs')
+          .select('id, user_id, earned_date, rule_type')
+          .in('rule_type', groupRules),
+        supabase
+          .from('running_records')
+          .select('user_id, run_date')
+          .eq('run_type', 'REGULAR')
+          .gte('run_date', '2026-12-01')
+          .lte('run_date', '2026-12-31'),
+      ])
+
+      const regularKeySet = new Set(
+        (regularRuns || []).map((r: any) => `${r.user_id}_${r.run_date}`)
+      )
+
+      const badIds = (groupLogs || [])
+        .filter((l: any) => l.user_id && !regularKeySet.has(`${l.user_id}_${l.earned_date}`))
+        .map((l: any) => l.id)
+
+      if (badIds.length === 0) {
+        return alert('✅ 정리할 개인런 오적립 내역이 없습니다. 모든 점수가 정상입니다!')
+      }
+
+      const { error } = await supabase
+        .from('challenge_score_logs')
+        .delete()
+        .in('id', badIds)
+      if (error) throw error
+
+      alert(`✅ 개인런에 잘못 들어간 단체 보너스 ${badIds.length}건을 깨끗하게 정리했습니다!`)
+      fetchDbChallengeStatus()
+    } catch (err: any) {
+      alert('오적립 정리 실패: ' + err.message)
+    }
+  }
+
   // 4포트 스네이크 드래프트 실행
   const handleDraft = () => {
     const drafted = generateSnakeDraftTeams(profiles, records, teamSize)
@@ -666,6 +721,12 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
                     className="px-3.5 py-1.5 rounded-xl bg-amber-400 text-gray-950 text-xs font-extrabold hover:bg-amber-500 active:scale-95 transition"
                   >
                     📋 전체 명단 카톡 복사
+                  </button>
+                  <button
+                    onClick={handleCleanPersonalGroupMistakes}
+                    className="px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-extrabold hover:bg-blue-100 active:scale-95 transition"
+                  >
+                    🧹 개인런 오적립 자동 정리
                   </button>
                   <button
                     onClick={handleResetScoreLogs}

@@ -72,15 +72,17 @@ export async function processChallengePointsForRecord(
     const alreadyAwardedRulesToday: string[] = (todayLogs || []).map((l: any) => l.rule_type)
     const alreadyHasPerfectRun = Boolean(perfectLogs && perfectLogs.length > 0)
 
-    // 3. 같은 날, 같은 장소에서 3km 이상 달린 전체 러너들 조회 (팀 LSD / 5인 벙 / 크로스런 / 완전체 판별)
+    // 3. 같은 날, 같은 장소에서 3km 이상 달린 [정기런/벙(REGULAR)] 러너만 조회!
+    // [중요] 개인런(PERSONAL)은 혼자 뛴 기록이므로 5인 벙/크로스런/팀LSD/완전체 대상에서 완전 제외
     let sameLocationRunnersToday: SameLocationRunner[] = []
     const cleanLocName = params.locationName?.trim() || ''
 
-    if (params.locationId || cleanLocName) {
+    if (params.isScheduledRun && (params.locationId || cleanLocName)) {
       let query = supabase
         .from('running_records')
         .select('user_id, distance_km')
         .eq('run_date', params.runDate)
+        .eq('run_type', 'REGULAR')
         .gte('distance_km', 3.0)
 
       if (params.locationId) {
@@ -163,8 +165,9 @@ export async function processChallengePointsForRecord(
       earned_date: params.runDate,
     }))
 
-    // 벙주(isHost)가 5명 모이기 전에 먼저 인증한 경우, 0점 마커를 남겨 5번째 러너 인증 시 +2점 자동 소급
+    // 벙주(isHost)가 정기런(벙)으로 5명 모이기 전에 먼저 인증한 경우, 0점 마커를 남겨 5번째 러너 인증 시 +2점 자동 소급
     if (
+      params.isScheduledRun &&
       params.isHost &&
       sameLocationRunnersToday.length < 5 &&
       !alreadyAwardedRulesToday.includes('HOST_5PLUS') &&

@@ -113,21 +113,43 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     })
   }
 
-  // 3. 🥇 정기런(공식 런) 참석 보너스 (+5점, 당일 1회)
-  if (ctx.isScheduledRun && !awarded.has('REGULAR_RUN')) {
+  // 3. 미라클 모닝 / 새벽런 (05:00 ~ 08:30) (+1점, 당일 1회 — 개인런/정기런 모두 인정)
+  if (ctx.runTime && !awarded.has('MORNING')) {
+    const parts = ctx.runTime.split(':')
+    const hour = parseInt(parts[0], 10)
+    const minute = parseInt(parts[1] || '0', 10)
+    if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
+      const totalMinutes = hour * 60 + minute
+      if (totalMinutes >= 300 && totalMinutes <= 510) {
+        results.push({
+          rule_type: 'MORNING',
+          points: 1,
+          description: '새벽런 보너스 (05:00~08:30) (+1점)',
+        })
+      }
+    }
+  }
+
+  // [핵심 방어] 개인런(PERSONAL)은 혼자 뛴 기록이므로 단체/벙/화합/팀LSD/완전체 보너스를 절대 부여하지 않음!
+  if (!ctx.isScheduledRun) {
+    return results
+  }
+
+  // 4. 🥇 정기런(벙) 참석 보너스 (+5점, 당일 1회)
+  if (!awarded.has('REGULAR_RUN')) {
     results.push({
       rule_type: 'REGULAR_RUN',
       points: 5,
-      description: '🥇 SRC 공식 정기런 참여 최고 보너스 (+5점)',
+      description: '🥇 SRC 공식 정기런/벙 참여 보너스 (+5점)',
     })
   }
 
-  // 유효한 동일 장소 러너 목록 (3km 이상만 인정)
+  // 유효한 동일 장소 모임(REGULAR) 러너 목록 (3km 이상만 인정)
   const validSameLocRunners = (ctx.sameLocationRunnersToday || []).filter(
     (r) => r.distance === undefined || r.distance >= 3.0
   )
 
-  // 4. 🔥 5인 이상 대규모 벙 동반런 (+3점) - 기준 3.0km 이상, 당일 1회
+  // 5. 🔥 5인 이상 대규모 벙 동반런 (+3점) - 기준 3.0km 이상, 당일 1회
   const groupCount = validSameLocRunners.length
   if (groupCount >= 5 && !awarded.has('GATHERING_5PLUS')) {
     results.push({
@@ -137,7 +159,7 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     })
   }
 
-  // 5. 5인 이상 벙 주최자(벙주) 리더 보너스 (+2점, 당일 1회)
+  // 6. 5인 이상 벙 주최자(벙주) 리더 보너스 (+2점, 당일 1회)
   if (ctx.isHost && groupCount >= 5 && !awarded.has('HOST_5PLUS')) {
     results.push({
       rule_type: 'HOST_5PLUS',
@@ -146,8 +168,7 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     })
   }
 
-  // 6. ⚡ 팀 LSD 장거리 훈련 보너스 (2인 이상 같은 팀원이 같은 날짜+같은 장소 동반 인증 시에만 지급!)
-  // 혼자 11km를 뛰면 개인점수 3점(출석1 + 거리캡2)만 획득, LSD 보너스는 0점!
+  // 7. ⚡ 팀 LSD 장거리 훈련 보너스 (2인 이상 같은 팀원이 같은 날짜+같은 장소 동반 인증 시에만 지급!)
   const sameTeamAtLocation = ctx.userTeamId
     ? validSameLocRunners.filter((r) => r.teamId === ctx.userTeamId)
     : []
@@ -163,23 +184,6 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     const lsdBonus = getLsdBonusForDistance(ctx.distance)
     if (lsdBonus) {
       results.push(lsdBonus)
-    }
-  }
-
-  // 7. 미라클 모닝 / 새벽런 (05:00 ~ 08:30) (+1점, 당일 1회)
-  if (ctx.runTime && !awarded.has('MORNING')) {
-    const parts = ctx.runTime.split(':')
-    const hour = parseInt(parts[0], 10)
-    const minute = parseInt(parts[1] || '0', 10)
-    if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
-      const totalMinutes = hour * 60 + minute
-      if (totalMinutes >= 300 && totalMinutes <= 510) {
-        results.push({
-          rule_type: 'MORNING',
-          points: 1,
-          description: '새벽런 보너스 (05:00~08:30) (+1점)',
-        })
-      }
     }
   }
 
