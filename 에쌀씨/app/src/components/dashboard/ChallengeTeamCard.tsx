@@ -62,6 +62,11 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
   const [instaInput, setInstaInput] = useState<string>('')
   const [chatInput, setChatInput] = useState<string>('')
   const [isEditingChat, setIsEditingChat] = useState<boolean>(false)
+  const [isCaptain, setIsCaptain] = useState<boolean>(false)
+  const [isEditingTeamInfo, setIsEditingTeamInfo] = useState<boolean>(false)
+  const [teamNameInput, setTeamNameInput] = useState<string>('')
+  const [teamIntroInput, setTeamIntroInput] = useState<string>('')
+  const [savingTeamInfo, setSavingTeamInfo] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(true)
   const [hiddenCardStatus, setHiddenCardStatus] = useState<{
     isEligible: boolean
@@ -140,6 +145,9 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
 
         if (alive && teamData) {
           setTeam(teamData)
+          setIsCaptain(Boolean(myMapping.is_captain))
+          setTeamNameInput(teamData.name || '')
+          setTeamIntroInput(teamData.intro || '')
           setTeamTotalPoints(total)
           setRecentLogs((scoreLogs || []).filter((l: any) => (l.points || 0) > 0).slice(0, 15))
           setInstaInput(teamData.insta_url || '')
@@ -205,9 +213,24 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
               12월 원팀 챌린지
             </span>
           </div>
-          <h3 className="text-[15px] font-black text-gray-950 leading-tight break-keep">
-            {team.name}
-          </h3>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <h3 className="text-[15px] font-black text-gray-950 leading-tight break-keep">
+              {team.name}
+            </h3>
+            {isCaptain && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTeamNameInput(team.name || '')
+                  setTeamIntroInput(team.intro || '')
+                  setIsEditingTeamInfo(!isEditingTeamInfo)
+                }}
+                className="text-[10px] font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-2 py-0.5 rounded-md active:scale-95 transition shrink-0"
+              >
+                👑 팀 정보 수정
+              </button>
+            )}
+          </div>
           {team.intro && <p className="text-[11px] text-gray-500">{team.intro}</p>}
         </div>
         <div className="text-right shrink-0">
@@ -215,6 +238,74 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
           <div className="text-xl font-black text-gray-950 leading-tight">{teamTotalPoints}점</div>
         </div>
       </div>
+
+      {/* 팀장 전용: 팀명 / 팀 구호 수정 폼 */}
+      {isCaptain && isEditingTeamInfo && (
+        <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold text-gray-800">👑 팀장 전용 · 팀명 & 구호 수정</span>
+            <button
+              type="button"
+              onClick={() => setIsEditingTeamInfo(false)}
+              className="text-[11px] font-bold text-gray-400 hover:text-gray-700"
+            >
+              닫기
+            </button>
+          </div>
+          <input
+            type="text"
+            maxLength={40}
+            placeholder="팀명 입력 (예: 1팀 - 광교 불꽃러너)"
+            value={teamNameInput}
+            onChange={(e) => setTeamNameInput(e.target.value)}
+            className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-900 outline-none focus:border-gray-400"
+          />
+          <input
+            type="text"
+            maxLength={60}
+            placeholder="팀 구호 / 한줄 소개 (선택)"
+            value={teamIntroInput}
+            onChange={(e) => setTeamIntroInput(e.target.value)}
+            className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900 outline-none focus:border-gray-400"
+          />
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsEditingTeamInfo(false)}
+              className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-500"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={savingTeamInfo}
+              onClick={async () => {
+                const nextName = teamNameInput.trim()
+                const nextIntro = teamIntroInput.trim()
+                if (!nextName) return alert('팀명을 입력해주세요.')
+                setSavingTeamInfo(true)
+                try {
+                  const { error } = await supabase
+                    .from('challenge_teams')
+                    .update({ name: nextName, intro: nextIntro || null })
+                    .eq('id', team.id)
+                  if (error) throw error
+                  setTeam({ ...team, name: nextName, intro: nextIntro || undefined })
+                  setIsEditingTeamInfo(false)
+                  alert('✅ 팀 정보가 수정되었습니다!')
+                } catch (err: any) {
+                  alert('팀 정보 수정 실패: ' + (err.message || '권한을 확인해주세요.'))
+                } finally {
+                  setSavingTeamInfo(false)
+                }
+              }}
+              className="px-4 py-1.5 rounded-xl bg-[#CCFF00] border border-[#b8e600] text-gray-950 text-xs font-black active:scale-95 transition disabled:opacity-50"
+            >
+              {savingTeamInfo ? '저장 중...' : '저장'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 팀 단톡방 바로가기 배너 */}
       <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 flex items-center justify-between gap-2">

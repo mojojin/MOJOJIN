@@ -743,32 +743,34 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
                             className="flex items-center justify-between text-xs p-2 rounded-xl bg-gray-50 hover:bg-gray-100 transition"
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => handleSetCaptain(team, m)}
-                                title={m.is_captain ? '현재 팀장' : '클릭하여 팀장으로 지정'}
-                                className={`text-xs shrink-0 ${
-                                  m.is_captain ? 'opacity-100' : 'opacity-25 hover:opacity-80'
-                                }`}
-                              >
-                                👑
-                              </button>
+                              {m.is_captain && <span className="text-xs shrink-0">👑</span>}
                               <span className={`font-bold truncate ${m.is_captain ? 'text-gray-950' : 'text-gray-800'}`}>
                                 {m.nickname}
                               </span>
                               {m.is_captain && (
-                                <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                                <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded shrink-0">
                                   팀장
                                 </span>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveLiveMember(team, m)}
-                              className="px-2 py-0.5 rounded-lg bg-white border border-red-200 text-red-500 hover:bg-red-50 text-[10px] font-bold shrink-0 active:scale-95 transition"
-                            >
-                              삭제
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {!m.is_captain && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetCaptain(team, m)}
+                                  className="px-2 py-0.5 rounded-lg bg-white border border-amber-200 text-amber-700 hover:bg-amber-50 text-[10px] font-bold active:scale-95 transition"
+                                >
+                                  팀장지정
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveLiveMember(team, m)}
+                                className="px-2 py-0.5 rounded-lg bg-white border border-red-200 text-red-500 hover:bg-red-50 text-[10px] font-bold active:scale-95 transition"
+                              >
+                                삭제
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
