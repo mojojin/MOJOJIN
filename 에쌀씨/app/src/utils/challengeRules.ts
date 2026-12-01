@@ -113,23 +113,6 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     })
   }
 
-  // 3. 미라클 모닝 / 새벽런 (05:00 ~ 08:30) (+1점, 당일 1회 — 개인런/정기런 모두 인정)
-  if (ctx.runTime && !awarded.has('MORNING')) {
-    const parts = ctx.runTime.split(':')
-    const hour = parseInt(parts[0], 10)
-    const minute = parseInt(parts[1] || '0', 10)
-    if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
-      const totalMinutes = hour * 60 + minute
-      if (totalMinutes >= 300 && totalMinutes <= 510) {
-        results.push({
-          rule_type: 'MORNING',
-          points: 1,
-          description: '새벽런 보너스 (05:00~08:30) (+1점)',
-        })
-      }
-    }
-  }
-
   // [핵심 방어] 개인런(PERSONAL)은 혼자 뛴 기록이므로 단체/벙/화합/팀LSD/완전체 보너스를 절대 부여하지 않음!
   if (!ctx.isScheduledRun) {
     return results

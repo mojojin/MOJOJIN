@@ -462,9 +462,10 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
       const badIds = allScoreLogs
         .filter(
           (l) =>
-            groupRules.includes(l.rule_type) &&
-            l.user_id &&
-            !regularKeySet.has(`${l.user_id}_${l.earned_date}`)
+            l.rule_type === 'MORNING' ||
+            (groupRules.includes(l.rule_type) &&
+              l.user_id &&
+              !regularKeySet.has(`${l.user_id}_${l.earned_date}`))
         )
         .map((l) => l.id)
 
