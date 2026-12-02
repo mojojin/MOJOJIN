@@ -130,7 +130,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
 
         const total = (scoreLogs || []).reduce((acc: number, cur: any) => acc + (cur.points || 0), 0)
 
-        // 3. 팀원별 '12월 한정(12/01~12/31)' + '3km 이상' 인증 횟수만 엄격 집계
+        // 3. 팀원별 '12월 한정(12/01~12/31)' + '정기런(벙) REGULAR' + '3km 이상' 출석 횟수만 엄격 집계
         const runCounts: Record<string, number> = {}
         const memberIds = (memberList || []).map((m: any) => m.user_id)
         if (memberIds.length > 0) {
@@ -138,6 +138,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             .from('running_records')
             .select('user_id')
             .in('user_id', memberIds)
+            .eq('run_type', 'REGULAR')
             .gte('run_date', '2026-12-01')
             .lte('run_date', '2026-12-31')
             .gte('distance_km', 3.0)
@@ -481,7 +482,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
           </span>
         </div>
         <p className="text-[10px] text-purple-800 leading-relaxed break-keep">
-          팀원 전원이 12월 중 각자 3회 이상(3km↑) 달리면, 우리 팀의 단일 최고점수(완전체 60점 등)에{' '}
+          팀원 전원이 12월 중 각자 <strong>정기런(벙) 3회 이상</strong>(3km↑) 참여하면, 우리 팀의 단일 최고점수(완전체 60점 등)에{' '}
           <strong>×3배</strong>를 곱해주는 초대형 역전 보너스가 터집니다!
         </p>
       </div>
@@ -489,8 +490,8 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
       {/* 팀원 출석 현황 */}
       <div className="space-y-2">
         <div className="flex justify-between items-center text-xs font-bold text-gray-700">
-          <span>팀원 출석 현황 ({members.length}명)</span>
-          <span className="text-[10px] text-gray-400">12월 3km↑ 기준</span>
+          <span>팀원 정기런(벙) 출석 현황 ({members.length}명)</span>
+          <span className="text-[10px] text-gray-400">12월 정기런(벙) 3km↑</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
           {members.map((m) => {
