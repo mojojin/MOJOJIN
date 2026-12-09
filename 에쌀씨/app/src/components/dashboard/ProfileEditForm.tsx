@@ -10,20 +10,32 @@ interface ProfileEditFormProps {
   userId: string
   initialNickname: string
   initialPhone: string
+  initialJoinedYm?: string | null
   onSuccess: (updatedProfile: Partial<Profile>) => void
   onClose: () => void
 }
+
+const CURRENT_YEAR = new Date().getFullYear()
+const YEAR_OPTIONS = Array.from({ length: CURRENT_YEAR - 2019 }, (_, i) => String(CURRENT_YEAR - i))
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
 
 export default function ProfileEditForm({
   userId,
   initialNickname,
   initialPhone,
+  initialJoinedYm,
   onSuccess,
   onClose,
 }: ProfileEditFormProps) {
   const supabase = createClient() as any
   const [nickname, setNickname] = useState(initialNickname)
   const [phone, setPhone] = useState(initialPhone)
+  const [joinedYear, setJoinedYear] = useState<string>(
+    initialJoinedYm && initialJoinedYm.includes('-') ? initialJoinedYm.split('-')[0] : ''
+  )
+  const [joinedMonth, setJoinedMonth] = useState<string>(
+    initialJoinedYm && initialJoinedYm.includes('-') ? initialJoinedYm.split('-')[1] : ''
+  )
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -65,9 +77,11 @@ export default function ProfileEditForm({
       }
 
       // 프로필 업데이트
-      const updates = {
+      const joinedYm = joinedYear && joinedMonth ? `${joinedYear}-${joinedMonth}` : null
+      const updates: Partial<Profile> = {
         nickname: nickname.trim(),
         phone: phone.trim() || null,
+        joined_ym: joinedYm,
         updated_at: new Date().toISOString(),
       }
 
@@ -146,6 +160,44 @@ export default function ProfileEditForm({
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:border-gray-400 focus:outline-none transition-colors"
           />
           <p className="text-[10px] text-gray-400 pl-1">운영진에게만 공개됩니다.</p>
+        </div>
+
+        {/* 크루 가입년월 입력 */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-gray-500 pl-1">
+            SRC 크루 가입년월 (선택)
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={joinedYear}
+              onChange={(e) => setJoinedYear(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-900 focus:border-gray-400 focus:outline-none transition-colors"
+            >
+              <option value="">년도 선택</option>
+              {YEAR_OPTIONS.map((y) => (
+                <option key={y} value={y}>
+                  {y}년
+                </option>
+              ))}
+            </select>
+            <select
+              value={joinedMonth}
+              onChange={(e) => setJoinedMonth(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-900 focus:border-gray-400 focus:outline-none transition-colors"
+            >
+              <option value="">월 선택</option>
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {parseInt(m, 10)}월
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-[10px] text-gray-400 pl-1">
+            크루 처음 가입하신 년월을 입력하면 홈과 크루원 목록에 연차 배지가 표시됩니다.
+          </p>
         </div>
 
         {error && (

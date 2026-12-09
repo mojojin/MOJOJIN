@@ -20,6 +20,7 @@ import RankingBoard from './RankingBoard'
 import MonthlyRecordList from './MonthlyRecordList'
 import QuickAccessGrid from './QuickAccessGrid'
 import DuesStatusBanner from './DuesStatusBanner'
+import { getTenureInfo } from '@/utils/tenure'
 const NoticePopup = dynamic(() => import('@/components/common/NoticePopup'), { ssr: false })
 const ChallengeTeamCard = dynamic(() => import('@/components/dashboard/ChallengeTeamCard'), { ssr: false })
 const ShareCardModal = dynamic(() => import('@/components/common/ShareCardModal'), { ssr: false })
@@ -584,7 +585,17 @@ export default function DashboardClient({
                   수원 날씨
                 </a>
               </div>
-              <p className="text-sm text-gray-500 mt-1">러너님 오늘도 즐겁게 달려요!</p>
+              <div className="flex items-center gap-2 flex-wrap mt-1">
+                {(() => {
+                  const tenure = getTenureInfo(profile.joined_ym)
+                  return tenure ? (
+                    <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${tenure.badgeClass}`}>
+                      {tenure.fullLabel}
+                    </span>
+                  ) : null
+                })()}
+                <p className="text-sm text-gray-500">러너님 오늘도 즐겁게 달려요!</p>
+              </div>
             </div>
           </div>
         </div>
@@ -799,6 +810,7 @@ export default function DashboardClient({
                 userId={userId}
                 initialNickname={profile.nickname}
                 initialPhone={profile.phone || ''}
+                initialJoinedYm={profile.joined_ym || null}
                 onSuccess={handleProfileUpdate}
                 onClose={() => setIsProfileEditOpen(false)}
               />

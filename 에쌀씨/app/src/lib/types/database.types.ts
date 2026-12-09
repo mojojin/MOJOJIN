@@ -20,6 +20,7 @@ export type Database = {
           phone: string | null
           status_text: string | null
           admin_memo: string | null
+          joined_ym?: string | null
           created_at: string
           updated_at: string
         }
@@ -33,6 +34,7 @@ export type Database = {
           phone?: string | null
           status_text?: string | null
           admin_memo?: string | null
+          joined_ym?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -46,6 +48,7 @@ export type Database = {
           phone?: string | null
           status_text?: string | null
           admin_memo?: string | null
+          joined_ym?: string | null
           created_at?: string
           updated_at?: string
         }

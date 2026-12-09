@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { getTenureInfo } from '@/utils/tenure'
 import { calculateSurvival, isRunningExempt, fetchAllRunningRecords } from '@/utils/survival'
 import { getKstDate, formatKstYMD, getKstMonthStr } from '@/utils/date'
 import type { Database } from '@/lib/types/database.types'
@@ -320,6 +321,14 @@ export default function CrewDashboardClient({ userId, userRole }: CrewDashboardC
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-black truncate text-white">{myData.profile.nickname}</span>
                           {getRoleBadge(myData.profile.role)}
+                          {(() => {
+                            const tenure = getTenureInfo(myData.profile.joined_ym)
+                            return tenure ? (
+                              <span className={`rounded border px-1.5 py-[1px] text-[9px] font-bold ${tenure.darkBadgeClass}`}>
+                                {tenure.shortLabel}
+                              </span>
+                            ) : null
+                          })()}
                         </div>
                         {myData.profile.status_text && (
                           <p className="text-[9px] font-medium truncate text-gray-400 mt-0.5">
@@ -408,6 +417,14 @@ export default function CrewDashboardClient({ userId, userRole }: CrewDashboardC
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold truncate text-gray-900">{data.profile.nickname}</span>
                           {getRoleBadge(data.profile.role)}
+                          {(() => {
+                            const tenure = getTenureInfo(data.profile.joined_ym)
+                            return tenure ? (
+                              <span className={`rounded border px-1.5 py-[1px] text-[9px] font-bold ${tenure.badgeClass}`}>
+                                {tenure.shortLabel}
+                              </span>
+                            ) : null
+                          })()}
                           {isMe && <span className="bg-gray-200 text-gray-800 text-[8px] font-black px-1 py-0.2 rounded-full">ME</span>}
                         </div>
                         {data.profile.status_text && (

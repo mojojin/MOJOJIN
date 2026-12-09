@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { calculateSurvival, isRunningExempt, isJoinedThisMonth } from '@/utils/survival'
 import { getKstMonthStr } from '@/utils/date'
 import { generateSurvivalPokeMessage, copyToClipboard } from '@/utils/poke'
+import { getTenureInfo } from '@/utils/tenure'
 import type { Database } from '@/lib/types/database.types'
 
 const getRoleLabel = (role: string) => {
@@ -178,6 +179,23 @@ export default function MemberManager({ initialProfiles, records = [] }: MemberM
   }
 
   // 면제 여부 토글 (is_exempted)
+  const handleJoinedYmChange = async (id: string, value: string) => {
+    setActionInProgress(id)
+    try {
+      const nextVal = value.trim() || null
+      const { error } = await supabase
+        .from('profiles')
+        .update({ joined_ym: nextVal })
+        .eq('id', id)
+      if (error) throw error
+      setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, joined_ym: nextVal } : p)))
+    } catch (err: any) {
+      alert('가입년월 수정 실패: ' + (err.message || '오류가 발생했습니다.'))
+    } finally {
+      setActionInProgress(null)
+    }
+  }
+
   const handleExemptToggle = async (id: string, currentExempt: boolean) => {
     const member = profiles.find((p) => p.id === id)
     if (!member) return
@@ -476,9 +494,27 @@ export default function MemberManager({ initialProfiles, records = [] }: MemberM
                         </div>
                       </td>
                       <td className="py-3.5 px-2">
-                        <div className="flex flex-col">
+                        <div className="flex flex-col gap-0.5">
                           <span className="text-[11px] text-gray-700">{member.phone || '-'}</span>
-                          <span className="text-[9px] text-gray-400">{new Date(member.created_at).toLocaleDateString('ko-KR')}</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="month"
+                              value={member.joined_ym || ''}
+                              onChange={(e) => handleJoinedYmChange(member.id, e.target.value)}
+                              disabled={actionInProgress === member.id}
+                              title="크루 가입년월"
+                              className="text-[10px] font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:border-gray-400"
+                            />
+                            {(() => {
+                              const tenure = getTenureInfo(member.joined_ym)
+                              return tenure ? (
+                                <span className={`rounded border px-1 py-[1px] text-[8px] font-bold shrink-0 ${tenure.badgeClass}`}>
+                                  {tenure.shortLabel}
+                                </span>
+                              ) : null
+                            })()}
+                          </div>
+                          <span className="text-[9px] text-gray-400">앱: {new Date(member.created_at).toLocaleDateString('ko-KR')}</span>
                         </div>
                       </td>
                       <td className="py-3.5 px-2 text-center">
