@@ -346,6 +346,31 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
     }
   }
 
+  // [실시간 DB] 누락 점수 수동 보정 (예: 5인 벙 누락 +3점 등)
+  const handleManualAddPoints = async (teamId: string, userId: string, nickname: string) => {
+    const ptsInput = prompt(`'${nickname}'님에게 수동으로 추가할 점수를 입력하세요 (예: 3)`, '3')
+    if (ptsInput === null) return
+    const pts = parseInt(ptsInput.trim(), 10)
+    if (Number.isNaN(pts) || pts === 0) return alert('0이 아닌 올바른 숫자를 입력해주세요.')
+    const reason = prompt('사유를 입력하세요', '5인 이상 대규모 벙 누락 보정')
+    if (reason === null) return
+    try {
+      const { error } = await supabase.from('challenge_score_logs').insert({
+        team_id: teamId,
+        user_id: userId,
+        rule_type: 'MANUAL_ADJUST',
+        points: pts,
+        description: `🛠️ ${reason.trim() || '운영진 수동 보정'} (${pts > 0 ? '+' : ''}${pts}점)`,
+        earned_date: formatKstYMD(getKstDate()),
+      })
+      if (error) throw error
+      alert(`✅ '${nickname}'님에게 ${pts > 0 ? '+' : ''}${pts}점이 반영되었습니다!`)
+      fetchDbChallengeStatus()
+    } catch (err: any) {
+      alert('보정 실패: ' + err.message)
+    }
+  }
+
   // [실시간 DB] 개별 점수 로그 삭제
   const handleDeleteScoreLog = async (log: ScoreLogRow) => {
     if (!confirm(`이 점수 내역을 삭제하시겠습니까?\n(${log.earned_date} · ${log.description} · +${log.points}점)`)) {
@@ -1270,6 +1295,17 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleManualAddPoints(item.team_id, item.user_id, item.nickname)
+                          }}
+                          className="px-2 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[10px] font-bold active:scale-95 transition"
+                          title="누락 점수 수동 보정"
+                        >
+                          + 보정
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {

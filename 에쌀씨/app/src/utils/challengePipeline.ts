@@ -20,6 +20,40 @@ interface ProcessRunParams {
 const LSD_RULES = ['LSD_10K', 'LSD_15K', 'LSD_20K', 'LSD_25K']
 
 /**
+ * 장소명 정규화 (띄어쓰기/특수문자 제거 + 소문자)
+ * 예: "수원 청소년센터" -> "수원청소년센터", "수원시 청소년문화센터" -> "수원시청소년문화센터"
+ */
+export function normalizeLocationName(name?: string | null): string {
+  if (!name) return ''
+  return name.replace(/[\s\-_()[\]·.,/]+/g, '').toLowerCase()
+}
+
+/**
+ * 두 기록이 같은 장소인지 판별
+ * - 공식 location_id 일치
+ * - 띄어쓰기 무시 정규화 이름 일치
+ * - 한쪽 이름이 다른 쪽을 포함 (최소 3글자 이상, 예: "수원청소년센터" vs "청소년센터")
+ */
+export function isSameLocation(
+  a: { locationId?: string | null; locationName?: string | null },
+  b: { locationId?: string | null; locationName?: string | null }
+): boolean {
+  if (a.locationId && b.locationId && a.locationId === b.locationId) {
+    return true
+  }
+  const na = normalizeLocationName(a.locationName)
+  const nb = normalizeLocationName(b.locationName)
+  if (!na || !nb) return false
+  if (na === nb) return true
+  const shorter = na.length <= nb.length ? na : nb
+  const longer = na.length <= nb.length ? nb : na
+  if (shorter.length >= 3 && longer.includes(shorter)) {
+    return true
+  }
+  return false
+}
+
+/**
  * 러닝 인증 완료 시 챌린지 점수 자동 적립 파이프라인
  * - 12월 이벤트 기간(2026-12-01 ~ 2026-12-31) 내 기록 & 챌린지 팀 멤버일 경우에만 작동
  * - 2인 이상 같은 팀원이 같은 장소에서 장거리(10/15/20/25km)를 뛴 경우,
@@ -94,24 +128,24 @@ export async function processChallengePointsForRecord(
 
     // 3. 같은 날, 같은 장소에서 3km 이상 달린 [정기런/벙(REGULAR)] 러너만 조회!
     // [중요] 개인런(PERSONAL)은 혼자 뛴 기록이므로 5인 벙/크로스런/팀LSD/완전체 대상에서 완전 제외
+    // [개선] 기타(직접 입력) 시 띄어쓰기/약칭 차이("수원 청소년센터" vs "수원청소년센터")로 누락되지 않도록 정규화 매칭 적용
     let sameLocationRunnersToday: SameLocationRunner[] = []
     const cleanLocName = params.locationName?.trim() || ''
 
     if (params.isScheduledRun && (params.locationId || cleanLocName)) {
-      let query = supabase
+      const { data: dayRegularRuns } = await supabase
         .from('running_records')
-        .select('user_id, distance_km')
+        .select('user_id, distance_km, location_id, location_name_snapshot')
         .eq('run_date', params.runDate)
         .eq('run_type', 'REGULAR')
         .gte('distance_km', 3.0)
 
-      if (params.locationId) {
-        query = query.eq('location_id', params.locationId)
-      } else {
-        query = query.is('location_id', null).eq('location_name_snapshot', cleanLocName)
-      }
-
-      const { data: sameRuns } = await query
+      const sameRuns = (dayRegularRuns || []).filter((r: any) =>
+        isSameLocation(
+          { locationId: params.locationId, locationName: cleanLocName },
+          { locationId: r.location_id, locationName: r.location_name_snapshot }
+        )
+      )
 
       // 러너별 당일 해당 장소 최대 거리 집계 (본인 현재 인증 포함)
       const runnerMaxDist = new Map<string, number>()
