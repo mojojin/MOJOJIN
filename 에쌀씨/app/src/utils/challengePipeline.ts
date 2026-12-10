@@ -54,8 +54,8 @@ export async function processChallengePointsForRecord(
 
     const teamId: string = memberData.team_id
 
-    // 2. 오늘 이 유저가 이미 적립받은 챌린지 룰 목록 & 우리 팀의 완전체(1회 한정) 사용 여부 조회
-    const [{ data: todayLogs }, { data: perfectLogs }] = await Promise.all([
+    // 2. 오늘 이 유저가 이미 적립받은 챌린지 룰 목록, 우리 팀 완전체(1회 한정), 시크릿 16km 미션 현황 조회
+    const [{ data: todayLogs }, { data: perfectLogs }, { data: secret16kLogs }] = await Promise.all([
       supabase
         .from('challenge_score_logs')
         .select('id, rule_type')
@@ -67,10 +67,19 @@ export async function processChallengePointsForRecord(
         .eq('team_id', teamId)
         .eq('rule_type', 'PERFECT_RUN')
         .limit(1),
+      supabase
+        .from('challenge_score_logs')
+        .select('user_id')
+        .eq('team_id', teamId)
+        .eq('rule_type', 'SECRET_16K'),
     ])
 
     const alreadyAwardedRulesToday: string[] = (todayLogs || []).map((l: any) => l.rule_type)
     const alreadyHasPerfectRun = Boolean(perfectLogs && perfectLogs.length > 0)
+    const teamSecret16kCount = (secret16kLogs || []).length
+    const alreadyHasSecret16k = Boolean(
+      secret16kLogs && secret16kLogs.some((l: any) => l.user_id === params.userId)
+    )
 
     // 3. 같은 날, 같은 장소에서 3km 이상 달린 [정기런/벙(REGULAR)] 러너만 조회!
     // [중요] 개인런(PERSONAL)은 혼자 뛴 기록이므로 5인 벙/크로스런/팀LSD/완전체 대상에서 완전 제외
@@ -151,6 +160,8 @@ export async function processChallengePointsForRecord(
       sameLocationRunnersToday,
       alreadyAwardedRulesToday,
       alreadyHasPerfectRun,
+      alreadyHasSecret16k,
+      teamSecret16kCount,
       myTeamMemberIds,
     })
 

@@ -45,6 +45,8 @@ export interface RunValidationContext {
   alreadyAwardedRulesToday?: string[] // 오늘 이미 적립된 rule_type 목록 (중복 방지)
   alreadyScoredToday?: boolean // 하위 호환용
   alreadyHasPerfectRun?: boolean // 대회 기간 중 이미 완전체(+60) 획득 여부
+  alreadyHasSecret16k?: boolean // 창단일 16km 시크릿 미션 본인 기수령 여부
+  teamSecret16kCount?: number // 우리 팀의 창단일 16km 시크릿 미션 누적 인원 (최대 7명)
   myTeamMemberIds?: string[]
 }
 
@@ -110,6 +112,23 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
       rule_type: 'DISTANCE_CAP',
       points: 2,
       description: '개인 거리 상한 캡 5km 이상 (+2점)',
+    })
+  }
+
+  // 2-1. 🎂 [깜짝 시크릿 퀴즈 미션] SRC 창단일(20210317 -> 합 16) 16km 이상 완주 (+5점)
+  // 기간: 2026-12-10 ~ 2026-12-17 (1주일) / 개인런·정기런 모두 인정 / 1인 1회 / 팀 최대 7명(+35점 캡)
+  if (
+    ctx.runDate >= '2026-12-10' &&
+    ctx.runDate <= '2026-12-17' &&
+    ctx.distance >= 16.0 &&
+    !ctx.alreadyHasSecret16k &&
+    !awarded.has('SECRET_16K') &&
+    (ctx.teamSecret16kCount ?? 0) < 7
+  ) {
+    results.push({
+      rule_type: 'SECRET_16K',
+      points: 5,
+      description: '🎂 창단일 시크릿 미션 16km 완주 (+5점)',
     })
   }
 
