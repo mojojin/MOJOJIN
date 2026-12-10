@@ -85,6 +85,19 @@ export function matchLuckyDistance(distance: number): string | null {
 }
 
 /**
+ * 📸 팀 소개 인스타 미션 기간별 차등 점수 계산
+ * - 1차 (12/01 ~ 12/06): 1인당 +10점
+ * - 2차 (12/07 ~ 12/13): 1인당 +5점
+ * - 12/14 이후: 마감 (0점)
+ */
+export function getInstaMissionPoints(dateStr: string): number {
+  if (!dateStr) return 0
+  if (dateStr >= '2026-12-01' && dateStr <= '2026-12-06') return 10
+  if (dateStr >= '2026-12-07' && dateStr <= '2026-12-13') return 5
+  return 0
+}
+
+/**
  * 거리에 따른 LSD 보너스 룰 반환 (2인 이상 같은 팀원 동반 시에만 호출)
  */
 export function getLsdBonusForDistance(distance: number): PointRuleResult | null {

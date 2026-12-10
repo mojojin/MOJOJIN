@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { checkHiddenCardBonus } from '@/utils/challengeRules'
+import { checkHiddenCardBonus, getInstaMissionPoints } from '@/utils/challengeRules'
 import { getKstDate, formatKstYMD } from '@/utils/date'
 
 interface ChallengeTeamCardProps {
@@ -600,74 +600,94 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
         </div>
       </div>
 
-      {/* 인스타 피드 미션 링크 등록 (1인당 각 +10점) */}
-      <div className="rounded-xl border border-dashed border-gray-200 p-3 bg-gray-50/50 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <span className="text-xs font-bold text-gray-900">📸 팀 소개 인스타 피드 (1인당 +10점)</span>
-            <p className="text-[10px] text-gray-500 mt-0.5">
-              여러 팀원이 각자 올릴수록 1인당 +10점씩 적립! (우리 팀 {teamInstaApprovedCount}명 완료)
-            </p>
-          </div>
-          {myInstaStatus === 'APPROVED' ? (
-            <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md shrink-0">
-              내 인증완료 ✓
-            </span>
-          ) : myInstaStatus === 'PENDING' ? (
-            <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md shrink-0">
-              승인대기 ⏳
-            </span>
-          ) : (
-            <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md shrink-0">
-              미제출
-            </span>
-          )}
-        </div>
-        {myInstaStatus !== 'APPROVED' && (
-          <div className="flex gap-2">
-            <input
-              type="url"
-              placeholder="내 인스타그램 게시물 URL 붙여넣기"
-              value={instaInput}
-              onChange={(e) => setInstaInput(e.target.value)}
-              disabled={myInstaStatus === 'PENDING' || submittingInsta}
-              className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 placeholder-gray-400 outline-none disabled:bg-gray-100 disabled:text-gray-500"
-            />
-            {myInstaStatus === 'NONE' && (
-              <button
-                type="button"
-                disabled={submittingInsta}
-                onClick={async () => {
-                  const url = instaInput.trim()
-                  if (!url) return alert('인스타그램 게시물 URL을 입력해주세요.')
-                  if (!/^https?:\/\//i.test(url)) return alert('올바른 링크(https://...) 형식으로 입력해주세요.')
-                  setSubmittingInsta(true)
-                  try {
-                    const { error } = await supabase.from('challenge_score_logs').insert({
-                      team_id: team.id,
-                      user_id: userId,
-                      rule_type: 'INSTA_PENDING',
-                      points: 0,
-                      description: url,
-                      earned_date: formatKstYMD(getKstDate()),
-                    })
-                    if (error) throw error
-                    setMyInstaStatus('PENDING')
-                    alert('✅ 인스타 피드 링크가 제출되었습니다! 운영진 확인 후 +10점이 반영됩니다.')
-                  } catch (err: any) {
-                    alert('제출에 실패했습니다: ' + err.message)
-                  } finally {
-                    setSubmittingInsta(false)
-                  }
-                }}
-                className="px-3 py-1.5 rounded-xl bg-gray-950 text-white text-xs font-bold shrink-0 disabled:opacity-50"
-              >
-                {submittingInsta ? '제출 중' : '제출'}
-              </button>
+      {/* 인스타 피드 미션 링크 등록 (1차 12/1~6: +10점, 2차 12/7~13: +5점, 전원 100% 완주 시 +30점) */}
+      {(() => {
+        const todayStr = formatKstYMD(getKstDate())
+        const currentPts = getInstaMissionPoints(todayStr)
+        const isClosed = currentPts === 0
+        const isAllCompleted = members.length > 0 && teamInstaApprovedCount >= members.length
+
+        return (
+          <div className="rounded-xl border border-dashed border-gray-200 p-3 bg-gray-50/50 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-gray-900">
+                  📸 팀 소개 인스타 피드{' '}
+                  {isClosed ? '(마감)' : `(현재 1인당 +${currentPts}점)`}
+                </span>
+                <p className="text-[10px] text-gray-500 mt-0.5">
+                  우리 팀 {teamInstaApprovedCount}/{members.length}명 완료 · 전원 업로드 시{' '}
+                  <strong className="text-gray-800">+30점</strong> 보너스!
+                  {isAllCompleted && (
+                    <span className="ml-1 text-emerald-700 font-black">🌟 전원 달성!</span>
+                  )}
+                </p>
+              </div>
+              {myInstaStatus === 'APPROVED' ? (
+                <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md shrink-0">
+                  내 인증완료 ✓
+                </span>
+              ) : myInstaStatus === 'PENDING' ? (
+                <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md shrink-0">
+                  승인대기 ⏳
+                </span>
+              ) : isClosed ? (
+                <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-md shrink-0">
+                  기간마감
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md shrink-0">
+                  미제출
+                </span>
+              )}
+            </div>
+            {myInstaStatus !== 'APPROVED' && !isClosed && (
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  placeholder="내 인스타그램 게시물 URL 붙여넣기 (~12/13)"
+                  value={instaInput}
+                  onChange={(e) => setInstaInput(e.target.value)}
+                  disabled={myInstaStatus === 'PENDING' || submittingInsta}
+                  className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 placeholder-gray-400 outline-none disabled:bg-gray-100 disabled:text-gray-500"
+                />
+                {myInstaStatus === 'NONE' && (
+                  <button
+                    type="button"
+                    disabled={submittingInsta}
+                    onClick={async () => {
+                      const url = instaInput.trim()
+                      if (!url) return alert('인스타그램 게시물 URL을 입력해주세요.')
+                      if (!/^https?:\/\//i.test(url)) return alert('올바른 링크(https://...) 형식으로 입력해주세요.')
+                      setSubmittingInsta(true)
+                      try {
+                        const { error } = await supabase.from('challenge_score_logs').insert({
+                          team_id: team.id,
+                          user_id: userId,
+                          rule_type: 'INSTA_PENDING',
+                          points: 0,
+                          description: url,
+                          earned_date: todayStr,
+                        })
+                        if (error) throw error
+                        setMyInstaStatus('PENDING')
+                        alert(`✅ 인스타 피드 링크가 제출되었습니다! 운영진 확인 후 +${currentPts}점이 반영됩니다.`)
+                      } catch (err: any) {
+                        alert('제출에 실패했습니다: ' + err.message)
+                      } finally {
+                        setSubmittingInsta(false)
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-gray-950 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                  >
+                    {submittingInsta ? '제출 중' : '제출'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
+        )
+      })()}
     </div>
   )
 }

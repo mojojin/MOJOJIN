@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { generateSnakeDraftTeams, DraftTeam } from '@/utils/challengeDraft'
-import { evaluateRunningPoints } from '@/utils/challengeRules'
+import { evaluateRunningPoints, getInstaMissionPoints } from '@/utils/challengeRules'
 import { CONFIRMED_CHALLENGE_TEAMS } from '@/utils/confirmedChallengeTeams'
 import { createClient } from '@/lib/supabase/client'
 import { getKstDate, formatKstYMD } from '@/utils/date'
@@ -360,16 +360,77 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
     }
   }
 
-  // [실시간 DB] 개인별 인스타 팀 소개 미션 (+10점) 직접 지급
+  // 팀 전원(100%) 인스타 업로드 달성 시 +30점 자동 지급 체크
+  const maybeAwardTeamAllInstaBonus = async (teamId: string, newlyApprovedUserId?: string | null) => {
+    const team = liveTeamMap.get(teamId)
+    if (!team || team.members.length === 0) return false
+    const alreadyHasBonus = allScoreLogs.some(
+      (l) => l.team_id === teamId && l.rule_type === 'INSTA_ALL_BONUS'
+    )
+    if (alreadyHasBonus) return false
+
+    const completedUserIds = new Set<string>(
+      allScoreLogs
+        .filter((l) => l.team_id === teamId && l.rule_type === 'INSTA_MISSION' && l.user_id)
+        .map((l) => l.user_id!)
+    )
+    if (newlyApprovedUserId) completedUserIds.add(newlyApprovedUserId)
+
+    const allDone = team.members.every((m) => completedUserIds.has(m.user_id))
+    if (!allDone) return false
+
+    const { error } = await supabase.from('challenge_score_logs').insert({
+      team_id: teamId,
+      user_id: null,
+      rule_type: 'INSTA_ALL_BONUS',
+      points: 30,
+      description: '🌟 팀 전원(100%) 인스타 소개 완주 보너스 (+30점)',
+      earned_date: formatKstYMD(getKstDate()),
+    })
+    return !error
+  }
+
+  // [실시간 DB] 12/7 이후 승인되어 10점 받은 인스타 로그를 5점으로 일괄 조정
+  const handleAdjustSecondWeekInstaPoints = async () => {
+    const targets = allScoreLogs.filter(
+      (l) => l.rule_type === 'INSTA_MISSION' && l.earned_date >= '2026-12-07' && l.points === 10
+    )
+    if (targets.length === 0) {
+      return alert('✅ 12/7 이후 10점으로 지급된 인스타 내역이 없습니다. 모두 정상입니다!')
+    }
+    if (!confirm(`12월 7일 이후 10점으로 승인된 인스타 미션 ${targets.length}건을 모두 5점으로 일괄 조정하시겠습니까?`)) {
+      return
+    }
+    try {
+      const targetIds = targets.map((t) => t.id)
+      const { error } = await supabase
+        .from('challenge_score_logs')
+        .update({
+          points: 5,
+          description: '📸 팀 소개 인스타 피드 미션 완료 (2차 +5점)',
+        })
+        .in('id', targetIds)
+      if (error) throw error
+      alert(`✅ 12/7 이후 인스타 미션 ${targets.length}건을 10점 → 5점으로 일괄 조정했습니다!`)
+      fetchDbChallengeStatus()
+    } catch (err: any) {
+      alert('일괄 조정 실패: ' + err.message)
+    }
+  }
+
+  // [실시간 DB] 개인별 인스타 팀 소개 미션 직접 지급 (기간별 자동 차등: 1~6일 +10점 / 7~13일 +5점)
   const handleGrantInstaMissionDirect = async (teamId: string, userId: string, nickname: string) => {
+    const todayStr = formatKstYMD(getKstDate())
+    const pts = getInstaMissionPoints(todayStr) || 5
+    const tierLabel = pts === 10 ? '1차' : '2차'
     const already = allScoreLogs.some(
       (l) => l.user_id === userId && l.rule_type === 'INSTA_MISSION'
     )
     if (already) {
-      if (!confirm(`'${nickname}'님은 이미 인스타 팀 소개 미션(+10점)을 받았습니다. 추가로 한 번 더 지급할까요?`)) {
+      if (!confirm(`'${nickname}'님은 이미 인스타 팀 소개 미션을 받았습니다. 추가로 +${pts}점을 한 번 더 지급할까요?`)) {
         return
       }
-    } else if (!confirm(`'${nickname}'님에게 팀 소개 인스타 미션 +10점을 부여하시겠습니까?`)) {
+    } else if (!confirm(`'${nickname}'님에게 팀 소개 인스타 미션 (${tierLabel} +${pts}점)을 부여하시겠습니까?`)) {
       return
     }
     try {
@@ -377,33 +438,45 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
         team_id: teamId,
         user_id: userId,
         rule_type: 'INSTA_MISSION',
-        points: 10,
-        description: '📸 팀 소개 인스타 피드 미션 완료 (+10점)',
-        earned_date: formatKstYMD(getKstDate()),
+        points: pts,
+        description: `📸 팀 소개 인스타 피드 미션 완료 (${tierLabel} +${pts}점)`,
+        earned_date: todayStr,
       })
       if (error) throw error
-      alert(`✅ '${nickname}'님 팀 소개 인스타 미션 +10점이 반영되었습니다!`)
+      const gotAllBonus = await maybeAwardTeamAllInstaBonus(teamId, userId)
+      alert(
+        gotAllBonus
+          ? `🎉 '${nickname}'님 +${pts}점 반영 완료!\n🌟 팀원 전원(100%) 업로드 달성으로 팀 보너스 +30점이 함께 지급되었습니다!`
+          : `✅ '${nickname}'님 팀 소개 인스타 미션 +${pts}점이 반영되었습니다!`
+      )
       fetchDbChallengeStatus()
     } catch (err: any) {
       alert('지급 실패: ' + err.message)
     }
   }
 
-  // [실시간 DB] 개인별 인스타 제출 승인 (+10점)
+  // [실시간 DB] 개인별 인스타 제출 승인 (제출일 기준 자동 차등: 1~6일 +10점 / 7~13일 +5점)
   const handleApproveMemberInsta = async (log: ScoreLogRow) => {
     const nick = log.user_id ? profileNicknameMap.get(log.user_id) || '회원' : '회원'
-    if (!confirm(`'${nick}'님의 인스타 팀 소개 미션을 승인하고 +10점을 부여하시겠습니까?`)) return
+    const pts = getInstaMissionPoints(log.earned_date) || 5
+    const tierLabel = pts === 10 ? '1차' : '2차'
+    if (!confirm(`'${nick}'님의 인스타 팀 소개 미션을 승인하고 ${tierLabel} +${pts}점을 부여하시겠습니까? (제출일: ${log.earned_date})`)) return
     try {
       const { error } = await supabase
         .from('challenge_score_logs')
         .update({
           rule_type: 'INSTA_MISSION',
-          points: 10,
-          description: '📸 팀 소개 인스타 피드 미션 완료 (+10점)',
+          points: pts,
+          description: `📸 팀 소개 인스타 피드 미션 완료 (${tierLabel} +${pts}점)`,
         })
         .eq('id', log.id)
       if (error) throw error
-      alert(`🎉 '${nick}'님의 인스타 미션 +10점이 반영되었습니다!`)
+      const gotAllBonus = await maybeAwardTeamAllInstaBonus(log.team_id, log.user_id)
+      alert(
+        gotAllBonus
+          ? `🎉 '${nick}'님 +${pts}점 반영 완료!\n🌟 팀원 전원(100%) 업로드 달성으로 팀 보너스 +30점이 함께 지급되었습니다!`
+          : `🎉 '${nick}'님의 인스타 미션 +${pts}점이 반영되었습니다!`
+      )
       fetchDbChallengeStatus()
     } catch (err: any) {
       alert('승인 실패: ' + err.message)
@@ -808,8 +881,16 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
               <span>📸</span> 팀별 인스타 소개 미션 현황
+              <span className="text-[10px] font-medium text-gray-400">(1~6일 +10 / 7~13일 +5 / 전원 +30)</span>
             </h4>
-            <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+              <button
+                type="button"
+                onClick={handleAdjustSecondWeekInstaPoints}
+                className="bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 px-2 py-0.5 rounded-lg active:scale-95 transition"
+              >
+                🔄 12/7 이후 10점→5점 조정
+              </button>
               <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-lg">
                 완료 {teamInstaSummary.doneTeams}팀
               </span>
@@ -894,7 +975,7 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
                       onClick={() => handleApproveMemberInsta(log)}
                       className="px-3 py-1.5 rounded-lg bg-[#CCFF00] border border-[#b8e600] text-gray-950 font-extrabold text-[11px] active:scale-95 transition"
                     >
-                      승인 (+10점)
+                      승인 (+{getInstaMissionPoints(log.earned_date) || 5}점)
                     </button>
                     <button
                       onClick={() => handleRejectMemberInsta(log)}
@@ -1196,9 +1277,9 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
                             handleGrantInstaMissionDirect(item.team_id, item.user_id, item.nickname)
                           }}
                           className="px-2 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-700 hover:bg-purple-100 text-[10px] font-bold active:scale-95 transition"
-                          title="인스타 팀 소개 미션 +10점 직접 지급"
+                          title="인스타 팀 소개 미션 직접 지급"
                         >
-                          📸 +10점
+                          📸 +{getInstaMissionPoints(formatKstYMD(getKstDate())) || 5}점
                         </button>
                         <span
                           className={`min-w-[52px] text-right text-xs font-black px-2 py-1 rounded-lg ${
