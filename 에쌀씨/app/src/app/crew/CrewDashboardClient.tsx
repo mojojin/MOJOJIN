@@ -318,23 +318,28 @@ export default function CrewDashboardClient({ userId, userRole }: CrewDashboardC
                         <FrogIcon km={myData.allTimeDistance} size="sm" />
                       </button>
                       <div className="flex flex-col min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-xs font-black truncate text-white">{myData.profile.nickname}</span>
                           {getRoleBadge(myData.profile.role)}
-                          {(() => {
-                            const tenure = getTenureInfo(myData.profile.joined_ym)
-                            return tenure ? (
-                              <span className={`rounded border px-1.5 py-[1px] text-[9px] font-bold ${tenure.darkBadgeClass}`}>
-                                {tenure.shortLabel}
-                              </span>
-                            ) : null
-                          })()}
                         </div>
-                        {myData.profile.status_text && (
-                          <p className="text-[9px] font-medium truncate text-gray-400 mt-0.5">
-                            💬 {myData.profile.status_text}
-                          </p>
-                        )}
+                        {(() => {
+                          const tenure = getTenureInfo(myData.profile.joined_ym)
+                          if (!tenure && !myData.profile.status_text) return null
+                          return (
+                            <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                              {tenure && (
+                                <span className={`rounded border px-1.5 py-[1px] text-[9px] font-bold shrink-0 ${tenure.darkBadgeClass}`}>
+                                  {tenure.shortLabel}
+                                </span>
+                              )}
+                              {myData.profile.status_text && (
+                                <p className="text-[9px] font-medium truncate text-gray-400">
+                                  💬 {myData.profile.status_text}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })()}
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
@@ -414,24 +419,29 @@ export default function CrewDashboardClient({ userId, userRole }: CrewDashboardC
                         <FrogIcon km={data.allTimeDistance} size="sm" />
                       </button>
                       <div className="flex flex-col min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-xs font-bold truncate text-gray-900">{data.profile.nickname}</span>
                           {getRoleBadge(data.profile.role)}
-                          {(() => {
-                            const tenure = getTenureInfo(data.profile.joined_ym)
-                            return tenure ? (
-                              <span className={`rounded border px-1.5 py-[1px] text-[9px] font-bold ${tenure.badgeClass}`}>
-                                {tenure.shortLabel}
-                              </span>
-                            ) : null
-                          })()}
-                          {isMe && <span className="bg-gray-200 text-gray-800 text-[8px] font-black px-1 py-0.2 rounded-full">ME</span>}
+                          {isMe && <span className="bg-gray-200 text-gray-800 text-[8px] font-black px-1 py-0.2 rounded-full shrink-0">ME</span>}
                         </div>
-                        {data.profile.status_text && (
-                          <p className="text-[9px] font-medium truncate text-amber-600 mt-0.5">
-                            💬 {data.profile.status_text}
-                          </p>
-                        )}
+                        {(() => {
+                          const tenure = getTenureInfo(data.profile.joined_ym)
+                          if (!tenure && !data.profile.status_text) return null
+                          return (
+                            <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                              {tenure && (
+                                <span className={`rounded border px-1.5 py-[1px] text-[9px] font-bold shrink-0 ${tenure.badgeClass}`}>
+                                  {tenure.shortLabel}
+                                </span>
+                              )}
+                              {data.profile.status_text && (
+                                <p className="text-[9px] font-medium truncate text-amber-600">
+                                  💬 {data.profile.status_text}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })()}
                       </div>
                     </div>
 

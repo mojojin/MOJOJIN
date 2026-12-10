@@ -585,17 +585,17 @@ export default function DashboardClient({
                   수원 날씨
                 </a>
               </div>
-              <div className="flex items-center gap-2 flex-wrap mt-1">
-                {(() => {
-                  const tenure = getTenureInfo(profile.joined_ym)
-                  return tenure ? (
-                    <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${tenure.badgeClass}`}>
+              {(() => {
+                const tenure = getTenureInfo(profile.joined_ym)
+                return tenure ? (
+                  <div className="mt-1">
+                    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${tenure.badgeClass}`}>
                       {tenure.fullLabel}
                     </span>
-                  ) : null
-                })()}
-                <p className="text-sm text-gray-500">러너님 오늘도 즐겁게 달려요!</p>
-              </div>
+                  </div>
+                ) : null
+              })()}
+              <p className="text-sm text-gray-500 mt-1">러너님 오늘도 즐겁게 달려요!</p>
             </div>
           </div>
         </div>

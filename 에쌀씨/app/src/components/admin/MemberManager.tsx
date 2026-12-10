@@ -494,26 +494,16 @@ export default function MemberManager({ initialProfiles, records = [] }: MemberM
                         </div>
                       </td>
                       <td className="py-3.5 px-2">
-                        <div className="flex flex-col gap-0.5">
+                        <div className="flex flex-col gap-1">
                           <span className="text-[11px] text-gray-700">{member.phone || '-'}</span>
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="month"
-                              value={member.joined_ym || ''}
-                              onChange={(e) => handleJoinedYmChange(member.id, e.target.value)}
-                              disabled={actionInProgress === member.id}
-                              title="크루 가입년월"
-                              className="text-[10px] font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:border-gray-400"
-                            />
-                            {(() => {
-                              const tenure = getTenureInfo(member.joined_ym)
-                              return tenure ? (
-                                <span className={`rounded border px-1 py-[1px] text-[8px] font-bold shrink-0 ${tenure.badgeClass}`}>
-                                  {tenure.shortLabel}
-                                </span>
-                              ) : null
-                            })()}
-                          </div>
+                          <input
+                            type="month"
+                            value={member.joined_ym || ''}
+                            onChange={(e) => handleJoinedYmChange(member.id, e.target.value)}
+                            disabled={actionInProgress === member.id}
+                            title="크루 가입년월"
+                            className="w-[115px] text-[10px] font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:border-gray-400"
+                          />
                           <span className="text-[9px] text-gray-400">앱: {new Date(member.created_at).toLocaleDateString('ko-KR')}</span>
                         </div>
                       </td>
