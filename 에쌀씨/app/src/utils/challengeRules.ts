@@ -47,7 +47,41 @@ export interface RunValidationContext {
   alreadyHasPerfectRun?: boolean // 대회 기간 중 이미 완전체(+60) 획득 여부
   alreadyHasSecret16k?: boolean // 창단일 16km 시크릿 미션 본인 기수령 여부
   teamSecret16kCount?: number // 우리 팀의 창단일 16km 시크릿 미션 누적 인원 (최대 7명)
+  claimedLuckyDistances?: string[] // 전체 크루에서 이미 선착순 마감된 럭키 거리 키 목록 (예: ['3.7', '10'])
+  userAlreadyWonLucky?: boolean // 본인이 이미 럭키 거리 보너스를 1회 이상 당첨받았는지 여부
   myTeamMemberIds?: string[]
+}
+
+/**
+ * 🍀 럭키 거리 히든 보너스 숫자 목록 (각 거리당 전체 크루 선착순 1명, +5점)
+ */
+export const LUCKY_DISTANCES: number[] = [
+  3.17, // SRC 창단일 3/17
+  3.7,
+  4.2,  // 마라톤 42.195
+  5,
+  6.6,
+  7.7,
+  7.77,
+  8,
+  9,
+  10,
+  11,
+  12.12,
+  12.25, // 크리스마스
+  15,
+  17,
+  21,
+]
+
+export function matchLuckyDistance(distance: number): string | null {
+  const rounded = Math.round(distance * 100) / 100
+  for (const target of LUCKY_DISTANCES) {
+    if (Math.abs(rounded - target) < 0.001) {
+      return String(target)
+    }
+  }
+  return null
 }
 
 /**
@@ -130,6 +164,27 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
       points: 5,
       description: '🎂 창단일 시크릿 미션 16km 완주 (+5점)',
     })
+  }
+
+  // 2-2. 🍀 [깜짝 럭키 거리 히든 보너스] 특정 거리 정확 입력 시 선착순 1명 (+5점)
+  // 기간: 2026-12-10 ~ 2026-12-31 / 각 거리당 전체 크루 선착순 1명 마감 / 1인 1회 한정
+  if (
+    ctx.runDate >= '2026-12-10' &&
+    ctx.runDate <= '2026-12-31' &&
+    !ctx.userAlreadyWonLucky
+  ) {
+    const matchedKey = matchLuckyDistance(ctx.distance)
+    if (matchedKey) {
+      const ruleKey = `LUCKY_DIST_${matchedKey}`
+      const claimedSet = new Set(ctx.claimedLuckyDistances || [])
+      if (!claimedSet.has(matchedKey) && !awarded.has(ruleKey)) {
+        results.push({
+          rule_type: ruleKey,
+          points: 5,
+          description: `🍀 럭키 거리(${matchedKey}km) 선착순 1등 깜짝 당첨! (+5점)`,
+        })
+      }
+    }
   }
 
   // [핵심 방어] 개인런(PERSONAL)은 혼자 뛴 기록이므로 단체/벙/화합/팀LSD/완전체 보너스를 절대 부여하지 않음!

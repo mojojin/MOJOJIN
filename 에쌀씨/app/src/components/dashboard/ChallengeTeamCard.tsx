@@ -71,6 +71,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
   const [teamNameInput, setTeamNameInput] = useState<string>('')
   const [teamIntroInput, setTeamIntroInput] = useState<string>('')
   const [savingTeamInfo, setSavingTeamInfo] = useState<boolean>(false)
+  const [loyalBonusBanner, setLoyalBonusBanner] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(true)
   const [hiddenCardStatus, setHiddenCardStatus] = useState<{
     isEligible: boolean
@@ -202,6 +203,62 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             total: totalMembers,
             bonusPoints: hiddenRes.bonusPoints,
           })
+
+          // 📱 앱 단골 접속 4일 선착순 10명 깜짝 보너스 (+3점) 자동 체크 (2026-12-10 ~ 2026-12-31)
+          const todayKst = formatKstYMD(getKstDate())
+          if (todayKst >= '2026-12-10' && todayKst <= '2026-12-31') {
+            const visitCacheKey = `src_visit_checked_${userId}_${todayKst}`
+            if (!localStorage.getItem(visitCacheKey)) {
+              ;(async () => {
+                try {
+                  const [{ data: myVisits }, { data: loyalWinners }] = await Promise.all([
+                    supabase
+                      .from('challenge_score_logs')
+                      .select('earned_date')
+                      .eq('user_id', userId)
+                      .eq('rule_type', 'APP_VISIT')
+                      .gte('earned_date', '2026-12-10'),
+                    supabase
+                      .from('challenge_score_logs')
+                      .select('user_id')
+                      .eq('rule_type', 'APP_LOYAL_4D'),
+                  ])
+
+                  const visitedDates = new Set<string>((myVisits || []).map((v: any) => v.earned_date))
+                  if (!visitedDates.has(todayKst)) {
+                    await supabase.from('challenge_score_logs').insert({
+                      team_id: teamData.id,
+                      user_id: userId,
+                      rule_type: 'APP_VISIT',
+                      points: 0,
+                      description: '앱 접속 기록',
+                      earned_date: todayKst,
+                    })
+                    visitedDates.add(todayKst)
+                  }
+                  localStorage.setItem(visitCacheKey, '1')
+
+                  const winnerIds = new Set<string>((loyalWinners || []).map((w: any) => w.user_id))
+                  if (visitedDates.size >= 4 && !winnerIds.has(userId) && winnerIds.size < 10) {
+                    const { error: loyalErr } = await supabase.from('challenge_score_logs').insert({
+                      team_id: teamData.id,
+                      user_id: userId,
+                      rule_type: 'APP_LOYAL_4D',
+                      points: 3,
+                      description: `📱 앱 단골 접속 4일 선착순 당첨 (${winnerIds.size + 1}/10등)! (+3점)`,
+                      earned_date: todayKst,
+                    })
+                    if (!loyalErr && alive) {
+                      setTeamTotalPoints((prev) => prev + 3)
+                      setLoyalBonusBanner(true)
+                    }
+                  }
+                } catch {
+                  // 조용히 무시
+                }
+              })()
+            }
+          }
         }
       } catch (err) {
         console.error(err)
@@ -223,6 +280,22 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm space-y-4 animate-in fade-in">
+      {/* 📱 앱 단골 접속 4일 선착순 깜짝 당첨 배너 */}
+      {loyalBonusBanner && (
+        <div className="rounded-xl bg-[#CCFF00]/30 border border-[#b8e600] p-3 flex items-center justify-between gap-2 animate-in zoom-in-95">
+          <div className="text-xs font-extrabold text-gray-950">
+            🎉 깜짝 당첨! 앱 4일 단골 접속 선착순 보너스 <span className="text-emerald-700">+3점</span>이 팀에 적립되었어요!
+          </div>
+          <button
+            type="button"
+            onClick={() => setLoyalBonusBanner(false)}
+            className="text-[10px] font-bold text-gray-500 shrink-0"
+          >
+            닫기
+          </button>
+        </div>
+      )}
+
       {/* 팀 헤더 (모바일 긴 팀명 대응) */}
       <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
         <div className="min-w-0 flex-1 space-y-1">
