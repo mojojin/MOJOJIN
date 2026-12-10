@@ -502,24 +502,29 @@ export default function DashboardClient({
 
   const roleInfo = getRoleLabel(profile.role)
 
-  // 회비 미니 배지 가공
+  // 회비 미니 배지 가공 (월 명시 + 납부 기간 28일~말일 전 미납 배지 숨김으로 오해 방지)
   const getDuesBadge = () => {
-    if (profile.role === 'WAITING') return null;
-    
+    if (profile.role === 'WAITING') return null
+
+    const currentMonthNum = today.getMonth() + 1
+    const nextMonthNum = currentMonthNum === 12 ? 1 : currentMonthNum + 1
     const isExempt = isDuesExemptRole(profile.role)
     const isPaid = dues?.status === 'PAID'
     const isPending = dues?.status === 'PENDING'
-    
+
     if (isExempt) {
       return { label: '회비면제 👑', style: 'bg-blue-50 border-blue-150 text-blue-600' }
     }
     if (isPaid) {
-      return { label: '납부완료 ✓', style: 'bg-emerald-50 border-emerald-150 text-emerald-600' }
+      return { label: `${currentMonthNum}월 납부완료 ✓`, style: 'bg-emerald-50 border-emerald-150 text-emerald-600' }
     }
     if (isPending) {
-      return { label: '확인대기 ⏳', style: 'bg-orange-50 border-orange-150 text-orange-655' }
+      return { label: `${currentMonthNum}월 확인대기 ⏳`, style: 'bg-orange-50 border-orange-150 text-orange-600' }
     }
-    return { label: '회비미납 💰', style: 'bg-red-50 border-red-150 text-red-500' }
+    if (!isDuesPeriod) {
+      return null
+    }
+    return { label: `${nextMonthNum}월 회비안내 💰`, style: 'bg-red-50 border-red-150 text-red-500' }
   }
 
   const duesBadge = getDuesBadge()
