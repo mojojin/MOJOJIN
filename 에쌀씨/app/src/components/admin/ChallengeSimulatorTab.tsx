@@ -178,6 +178,34 @@ export default function ChallengeSimulatorTab({ profiles, records }: Props) {
     [allScoreLogs]
   )
 
+  // 팀별 인스타 소개 미션 현황 (완료 / 승인대기 / 미제출 한눈에 확인)
+  const teamInstaSummary = useMemo(() => {
+    const rows = liveTeams.map((t) => {
+      const approvedCount = allScoreLogs.filter(
+        (l) => l.team_id === t.id && l.rule_type === 'INSTA_MISSION'
+      ).length
+      const pendingCount =
+        allScoreLogs.filter((l) => l.team_id === t.id && l.rule_type === 'INSTA_PENDING').length +
+        (t.insta_url && !t.insta_verified ? 1 : 0)
+      const status: 'DONE' | 'PENDING' | 'NONE' =
+        approvedCount > 0 ? 'DONE' : pendingCount > 0 ? 'PENDING' : 'NONE'
+      return {
+        id: t.id,
+        name: t.name,
+        color: t.color,
+        approvedCount,
+        pendingCount,
+        status,
+      }
+    })
+    return {
+      rows,
+      doneTeams: rows.filter((r) => r.status === 'DONE').length,
+      pendingTeams: rows.filter((r) => r.status === 'PENDING').length,
+      noneTeams: rows.filter((r) => r.status === 'NONE').length,
+    }
+  }, [liveTeams, allScoreLogs])
+
   // 개인별 점수 집계 (팀 소속 전체 멤버 + 점수 로그 매칭)
   const memberScoreLeaderboard = useMemo(() => {
     const list: {
@@ -773,6 +801,64 @@ CREATE POLICY "challenge_member_update_own_team" ON public.challenge_teams FOR U
           </button>
         </div>
       </div>
+
+      {/* 팀별 인스타 소개 미션 제출 현황 요약 카드 */}
+      {liveTeams.length > 0 && (
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+              <span>📸</span> 팀별 인스타 소개 미션 현황
+            </h4>
+            <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
+              <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-lg">
+                완료 {teamInstaSummary.doneTeams}팀
+              </span>
+              {teamInstaSummary.pendingTeams > 0 && (
+                <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-lg">
+                  승인대기 {teamInstaSummary.pendingTeams}팀
+                </span>
+              )}
+              <span className="bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-lg">
+                미제출 {teamInstaSummary.noneTeams}팀
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {teamInstaSummary.rows.map((r) => (
+              <div
+                key={r.id}
+                className={`rounded-xl border px-2.5 py-2 flex items-center justify-between gap-1.5 text-[11px] ${
+                  r.status === 'DONE'
+                    ? 'bg-emerald-50/60 border-emerald-200'
+                    : r.status === 'PENDING'
+                    ? 'bg-amber-50/70 border-amber-200'
+                    : 'bg-red-50/50 border-red-200'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: r.color }} />
+                  <span className="font-bold text-gray-900 truncate">{r.name}</span>
+                </div>
+                <span
+                  className={`text-[10px] font-black shrink-0 ${
+                    r.status === 'DONE'
+                      ? 'text-emerald-700'
+                      : r.status === 'PENDING'
+                      ? 'text-amber-700'
+                      : 'text-red-500'
+                  }`}
+                >
+                  {r.status === 'DONE'
+                    ? `${r.approvedCount}명 ✓`
+                    : r.status === 'PENDING'
+                    ? `대기 ${r.pendingCount}`
+                    : '미제출'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 인스타 팀 소개 미션 (개인별 각 +10점) 승인 대기 큐 */}
       {(pendingInstaLogs.length > 0 || pendingLegacyInstaTeams.length > 0) && (
