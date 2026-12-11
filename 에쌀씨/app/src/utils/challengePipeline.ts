@@ -28,11 +28,31 @@ export function normalizeLocationName(name?: string | null): string {
   return name.replace(/[\s\-_()[\]·.,/]+/g, '').toLowerCase()
 }
 
+function bigramSimilarity(a: string, b: string): number {
+  if (a.length < 2 || b.length < 2) return 0
+  const bigramsA = new Map<string, number>()
+  for (let i = 0; i < a.length - 1; i++) {
+    const bg = a.slice(i, i + 2)
+    bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1)
+  }
+  let matches = 0
+  for (let i = 0; i < b.length - 1; i++) {
+    const bg = b.slice(i, i + 2)
+    const cnt = bigramsA.get(bg) || 0
+    if (cnt > 0) {
+      matches++
+      bigramsA.set(bg, cnt - 1)
+    }
+  }
+  return (2 * matches) / (a.length - 1 + (b.length - 1))
+}
+
 /**
  * 두 기록이 같은 장소인지 판별
  * - 공식 location_id 일치
  * - 띄어쓰기 무시 정규화 이름 일치
  * - 한쪽 이름이 다른 쪽을 포함 (최소 3글자 이상, 예: "수원청소년센터" vs "청소년센터")
+ * - 2글자 바이그램 유사도 0.65 이상 (예: "수원청소년센터" vs "수원청소년문화센터" = 0.71)
  */
 export function isSameLocation(
   a: { locationId?: string | null; locationName?: string | null },
@@ -48,6 +68,9 @@ export function isSameLocation(
   const shorter = na.length <= nb.length ? na : nb
   const longer = na.length <= nb.length ? nb : na
   if (shorter.length >= 3 && longer.includes(shorter)) {
+    return true
+  }
+  if (shorter.length >= 4 && bigramSimilarity(na, nb) >= 0.65) {
     return true
   }
   return false
