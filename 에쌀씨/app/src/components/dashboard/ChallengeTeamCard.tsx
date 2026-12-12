@@ -78,11 +78,17 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
     currentQualified: number
     total: number
     bonusPoints: number
+    hasInstaAll: boolean
+    hasPerfectRun: boolean
+    hasDoubleCombo: boolean
   }>({
     isEligible: false,
     currentQualified: 0,
     total: 0,
     bonusPoints: 0,
+    hasInstaAll: false,
+    hasPerfectRun: false,
+    hasDoubleCombo: false,
   })
 
   // 12월 1일 00:00 KST 정각 자동 오픈 타이머
@@ -202,6 +208,9 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             currentQualified: qualifiedCount,
             total: totalMembers,
             bonusPoints: hiddenRes.bonusPoints,
+            hasInstaAll: hiddenRes.hasInstaAll,
+            hasPerfectRun: hiddenRes.hasPerfectRun,
+            hasDoubleCombo: hiddenRes.hasDoubleCombo,
           })
 
           // 📱 앱 단골 접속 4일 선착순 10명 깜짝 보너스 (+3점) 자동 체크 (2026-12-10 ~ 2026-12-31)
@@ -536,11 +545,11 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
         )}
       </div>
 
-      {/* 🃏 히든 카드 역전 찬스 (전원 3회 이상 출석 시 최고점 x3배) */}
-      <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3 space-y-1.5">
+      {/* 🃏 히든 카드 역전 찬스 (전원 정기런 3회 이상 시 인스타·완전체 각각 ×3배 + 더블 콤보) */}
+      <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-extrabold text-purple-950 flex items-center gap-1">
-            <span>🃏</span> 히든 역전 치트키 (최고점 ×3배)
+            <span>🃏</span> 히든 역전 치트키 (각각 ×3배 + 콤보)
           </span>
           <span
             className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
@@ -550,14 +559,35 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             }`}
           >
             {hiddenCardStatus.isEligible
-              ? '해금 완료! ⚡'
+              ? hiddenCardStatus.bonusPoints > 0
+                ? `해금 완료 (+${hiddenCardStatus.bonusPoints}점) ⚡`
+                : '해금 완료! ⚡'
               : `${hiddenCardStatus.currentQualified}/${hiddenCardStatus.total}명 완료`}
           </span>
         </div>
         <p className="text-[10px] text-purple-800 leading-relaxed break-keep">
-          팀원 전원이 12월 중 각자 <strong>정기런(벙) 3회 이상</strong>(3km↑) 참여하면, 우리 팀의 단일 최고점수(완전체 60점 등)에{' '}
-          <strong>×3배</strong>를 곱해주는 초대형 역전 보너스가 터집니다!
+          팀원 전원이 12월 중 각자 <strong>정기런(벙) 3회 이상</strong>(3km↑) 참여하면 아래 미션이 <strong>각각 ×3배</strong>로 해금됩니다!
         </p>
+        <div className="grid grid-cols-1 gap-1 pt-0.5">
+          <div className="flex items-center justify-between text-[10px] bg-white/80 border border-purple-100 rounded-lg px-2.5 py-1.5">
+            <span className="font-bold text-purple-950">📸 인스타 전원 완료</span>
+            <span className={hiddenCardStatus.hasInstaAll ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
+              {hiddenCardStatus.hasInstaAll ? '달성 ✓ · ' : ''}30점 → 90점 (+60)
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] bg-white/80 border border-purple-100 rounded-lg px-2.5 py-1.5">
+            <span className="font-bold text-purple-950">👑 팀 완전체 동반런</span>
+            <span className={hiddenCardStatus.hasPerfectRun ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
+              {hiddenCardStatus.hasPerfectRun ? '달성 ✓ · ' : ''}100점 → 300점 (+200)
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] bg-purple-100/80 border border-purple-200 rounded-lg px-2.5 py-1.5">
+            <span className="font-extrabold text-purple-950">🔥 둘 다 달성 그랜드슬램 콤보</span>
+            <span className={hiddenCardStatus.hasDoubleCombo ? 'font-black text-purple-900' : 'font-extrabold text-purple-700'}>
+              {hiddenCardStatus.hasDoubleCombo ? '달성 ✓ · ' : ''}+100점 추가 (총 490점!)
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* 팀원 출석 현황 */}

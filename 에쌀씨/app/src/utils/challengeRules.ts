@@ -14,7 +14,7 @@
  * 5. 🔥 5인 이상 대규모 벙 (3km 이상): +3점 & 벙주: +2점
  * 6. 🌅 새벽런 (05:00~08:30): +1점
  * 7. 🤝 타 팀원과의 크로스런: +2점
- * 8. 👑 팀 완전체(100%) 동반런: 대회 최고점 +60점 (대회 중 1회)
+ * 8. 👑 팀 완전체(100%) 동반런: 대회 최고점 +100점 (대회 중 1회)
  * 9. 🥇 정기런 6회 이상 개근 보너스: 멤버당 +20점
  * 10. 🔥 하드캐리 (31일 매일 3km): 멤버당 +20점
  * 11. 🃏 히든 카드 (전원 3회 이상): 단일 최고점 × 3배
@@ -273,7 +273,7 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     }
   }
 
-  // 9. 👑 팀 완전체(100%) 동반런 (대회 최고점 +60점, 대회 중 팀당 1회, 2인 이상 팀 기준)
+  // 9. 👑 팀 완전체(100%) 동반런 (대회 최고점 +100점, 대회 중 팀당 1회, 2인 이상 팀 기준)
   if (
     !ctx.alreadyHasPerfectRun &&
     ctx.myTeamMemberIds &&
@@ -285,8 +285,8 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     if (isAllPresent) {
       results.push({
         rule_type: 'PERFECT_RUN',
-        points: 60,
-        description: '👑 팀 완전체(100%) 동반런 대회 최고점 치트키 (+60점)',
+        points: 100,
+        description: '👑 팀 완전체(100%) 동반런 대회 최고점 치트키 (+100점)',
       })
     }
   }
@@ -337,29 +337,74 @@ export function calculateHardCarryBonus(
 }
 
 /**
- * 🃏 [히든 카드] 전원 3회 이상 출석 시 '최고 단일 득점 x3배' 역전 보너스 계산
+ * 🃏 [히든 카드] 전원 정기런(벙) 3회 이상 출석 시 각각 해금(×3배) + 더블 콤보 보너스 계산
+ * - 📸 인스타 전원 완료(30점) → ×3배 = 90점 (추가 +60점)
+ * - 👑 팀 완전체 동반런(100점) → ×3배 = 300점 (추가 +200점)
+ * - 🔥 둘 다 달성 시 그랜드슬램 콤보 추가 +100점 (합산 총 490점 / 추가 +360점)
  */
+export const HIDDEN_DOUBLE_COMBO_BONUS = 100
+
 export function checkHiddenCardBonus(
   teamMemberCount: number,
   memberRunCounts: Record<string, number>,
   currentScoreLogs: { points: number; rule_type: string }[]
-): { isEligible: boolean; bonusPoints: number; highestPoint: number } {
+): {
+  isEligible: boolean
+  bonusPoints: number
+  hasInstaAll: boolean
+  hasPerfectRun: boolean
+  hasDoubleCombo: boolean
+  instaBonusPoints: number
+  perfectRunBonusPoints: number
+  doubleComboPoints: number
+} {
+  const instaLog = currentScoreLogs.find(
+    (l) => l.rule_type === 'INSTA_ALL_BONUS' && (l.points || 0) > 0
+  )
+  const perfectLog = currentScoreLogs.find(
+    (l) => l.rule_type === 'PERFECT_RUN' && (l.points || 0) > 0
+  )
+  const hasInstaAll = Boolean(instaLog)
+  const hasPerfectRun = Boolean(perfectLog)
+  const hasDoubleCombo = hasInstaAll && hasPerfectRun
+
+  const baseEmpty = {
+    isEligible: false,
+    bonusPoints: 0,
+    hasInstaAll,
+    hasPerfectRun,
+    hasDoubleCombo,
+    instaBonusPoints: 0,
+    perfectRunBonusPoints: 0,
+    doubleComboPoints: 0,
+  }
+
   if (teamMemberCount <= 0) {
-    return { isEligible: false, bonusPoints: 0, highestPoint: 0 }
+    return baseEmpty
   }
   const activeRunnerIds = Object.keys(memberRunCounts)
   if (activeRunnerIds.length < teamMemberCount) {
-    return { isEligible: false, bonusPoints: 0, highestPoint: 0 }
+    return baseEmpty
   }
 
   const allAtLeastThree = activeRunnerIds.every((uid) => (memberRunCounts[uid] || 0) >= 3)
   if (!allAtLeastThree) {
-    return { isEligible: false, bonusPoints: 0, highestPoint: 0 }
+    return baseEmpty
   }
 
-  const validLogs = currentScoreLogs.filter((l) => l.rule_type !== 'HIDDEN_CARD_X3')
-  const highest = validLogs.reduce((max, cur) => Math.max(max, cur.points), 0)
-  const bonusPoints = highest * 2
+  const instaBonusPoints = hasInstaAll ? (instaLog?.points || 30) * 2 : 0
+  const perfectRunBonusPoints = hasPerfectRun ? (perfectLog?.points || 100) * 2 : 0
+  const doubleComboPoints = hasDoubleCombo ? HIDDEN_DOUBLE_COMBO_BONUS : 0
+  const bonusPoints = instaBonusPoints + perfectRunBonusPoints + doubleComboPoints
 
-  return { isEligible: true, bonusPoints, highestPoint: highest }
+  return {
+    isEligible: true,
+    bonusPoints,
+    hasInstaAll,
+    hasPerfectRun,
+    hasDoubleCombo,
+    instaBonusPoints,
+    perfectRunBonusPoints,
+    doubleComboPoints,
+  }
 }
