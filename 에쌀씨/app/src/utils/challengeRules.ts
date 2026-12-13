@@ -338,13 +338,14 @@ export function calculateHardCarryBonus(
 
 /**
  * 🔓 [해금 보너스 시스템] 공지 기준 (③ 올클리어 > ① 전원 벙 3회 > ② 전원 인스타)
+ * - 벙 참여 중심 밸런스 (SNS 미사용 팀원 불이익 최소화)
  * - ② 전원 인스타 팀 소개 완료: +30점 (INSTA_ALL_BONUS, 달성 시 즉시 적립)
- * - ① 전원 정기런(벙) 3회 이상 완료: +80점 (단독 해금 보너스)
- * - ③ ① + ② 올클리어 (모두 달성): +120점 추가 (30 + 80 + 120 = 총 230점)
+ * - ① 전원 정기런(벙) 3회 이상 완료: +150점 (핵심 메인 해금 보너스!)
+ * - ③ ① + ② 올클리어 (모두 달성): +50점 추가 (30 + 150 + 50 = 총 230점)
  * - 👑 별도 빅보너스: 팀 완전체(100%) 동반런(+100점) 달성 + ① 해금 시 ×3배(+200점 추가 → 총 300점)
  */
-export const UNLOCK_ALL_3RUNS_BONUS = 80
-export const UNLOCK_ALL_CLEAR_BONUS = 120
+export const UNLOCK_ALL_3RUNS_BONUS = 150
+export const UNLOCK_ALL_CLEAR_BONUS = 50
 
 export function checkHiddenCardBonus(
   teamMemberCount: number,

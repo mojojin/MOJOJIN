@@ -570,7 +570,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
           <div className="flex items-center justify-between text-[10px] bg-white/80 border border-purple-100 rounded-lg px-2.5 py-1.5">
             <span className="font-bold text-purple-950">① 전원 벙 3회↑ 완료</span>
             <span className={hiddenCardStatus.isEligible ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
-              {hiddenCardStatus.isEligible ? '해금 ✓ · ' : ''}+80점
+              {hiddenCardStatus.isEligible ? '해금 ✓ · ' : ''}+150점
             </span>
           </div>
           <div className="flex items-center justify-between text-[10px] bg-white/80 border border-purple-100 rounded-lg px-2.5 py-1.5">
@@ -582,7 +582,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
           <div className="flex items-center justify-between text-[10px] bg-purple-100/80 border border-purple-200 rounded-lg px-2.5 py-1.5">
             <span className="font-extrabold text-purple-950">③ ① + ② 올클리어 보너스</span>
             <span className={hiddenCardStatus.hasAllClear ? 'font-black text-purple-900' : 'font-extrabold text-purple-700'}>
-              {hiddenCardStatus.hasAllClear ? '달성 ✓ · ' : ''}+120점 추가 (총 230점!)
+              {hiddenCardStatus.hasAllClear ? '달성 ✓ · ' : ''}+50점 추가 (총 230점!)
             </span>
           </div>
           <div className="flex items-center justify-between text-[10px] bg-amber-50/90 border border-amber-200 rounded-lg px-2.5 py-1.5">
