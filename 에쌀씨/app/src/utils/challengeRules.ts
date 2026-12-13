@@ -337,12 +337,14 @@ export function calculateHardCarryBonus(
 }
 
 /**
- * 🃏 [히든 카드] 전원 정기런(벙) 3회 이상 출석 시 각각 해금(×3배) + 더블 콤보 보너스 계산
- * - 📸 인스타 전원 완료(30점) → ×3배 = 90점 (추가 +60점)
- * - 👑 팀 완전체 동반런(100점) → ×3배 = 300점 (추가 +200점)
- * - 🔥 둘 다 달성 시 그랜드슬램 콤보 추가 +100점 (합산 총 490점 / 추가 +360점)
+ * 🔓 [해금 보너스 시스템] 공지 기준 (③ 올클리어 > ① 전원 벙 3회 > ② 전원 인스타)
+ * - ② 전원 인스타 팀 소개 완료: +30점 (INSTA_ALL_BONUS, 달성 시 즉시 적립)
+ * - ① 전원 정기런(벙) 3회 이상 완료: +80점 (단독 해금 보너스)
+ * - ③ ① + ② 올클리어 (모두 달성): +120점 추가 (30 + 80 + 120 = 총 230점)
+ * - 👑 별도 빅보너스: 팀 완전체(100%) 동반런(+100점) 달성 + ① 해금 시 ×3배(+200점 추가 → 총 300점)
  */
-export const HIDDEN_DOUBLE_COMBO_BONUS = 100
+export const UNLOCK_ALL_3RUNS_BONUS = 80
+export const UNLOCK_ALL_CLEAR_BONUS = 120
 
 export function checkHiddenCardBonus(
   teamMemberCount: number,
@@ -353,10 +355,10 @@ export function checkHiddenCardBonus(
   bonusPoints: number
   hasInstaAll: boolean
   hasPerfectRun: boolean
-  hasDoubleCombo: boolean
-  instaBonusPoints: number
+  hasAllClear: boolean
+  all3RunsBonusPoints: number
+  allClearBonusPoints: number
   perfectRunBonusPoints: number
-  doubleComboPoints: number
 } {
   const instaLog = currentScoreLogs.find(
     (l) => l.rule_type === 'INSTA_ALL_BONUS' && (l.points || 0) > 0
@@ -366,17 +368,16 @@ export function checkHiddenCardBonus(
   )
   const hasInstaAll = Boolean(instaLog)
   const hasPerfectRun = Boolean(perfectLog)
-  const hasDoubleCombo = hasInstaAll && hasPerfectRun
 
   const baseEmpty = {
     isEligible: false,
     bonusPoints: 0,
     hasInstaAll,
     hasPerfectRun,
-    hasDoubleCombo,
-    instaBonusPoints: 0,
+    hasAllClear: false,
+    all3RunsBonusPoints: 0,
+    allClearBonusPoints: 0,
     perfectRunBonusPoints: 0,
-    doubleComboPoints: 0,
   }
 
   if (teamMemberCount <= 0) {
@@ -392,19 +393,20 @@ export function checkHiddenCardBonus(
     return baseEmpty
   }
 
-  const instaBonusPoints = hasInstaAll ? (instaLog?.points || 30) * 2 : 0
+  const all3RunsBonusPoints = UNLOCK_ALL_3RUNS_BONUS
+  const hasAllClear = hasInstaAll
+  const allClearBonusPoints = hasAllClear ? UNLOCK_ALL_CLEAR_BONUS : 0
   const perfectRunBonusPoints = hasPerfectRun ? (perfectLog?.points || 100) * 2 : 0
-  const doubleComboPoints = hasDoubleCombo ? HIDDEN_DOUBLE_COMBO_BONUS : 0
-  const bonusPoints = instaBonusPoints + perfectRunBonusPoints + doubleComboPoints
+  const bonusPoints = all3RunsBonusPoints + allClearBonusPoints + perfectRunBonusPoints
 
   return {
     isEligible: true,
     bonusPoints,
     hasInstaAll,
     hasPerfectRun,
-    hasDoubleCombo,
-    instaBonusPoints,
+    hasAllClear,
+    all3RunsBonusPoints,
+    allClearBonusPoints,
     perfectRunBonusPoints,
-    doubleComboPoints,
   }
 }

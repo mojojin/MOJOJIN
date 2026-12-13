@@ -80,7 +80,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
     bonusPoints: number
     hasInstaAll: boolean
     hasPerfectRun: boolean
-    hasDoubleCombo: boolean
+    hasAllClear: boolean
   }>({
     isEligible: false,
     currentQualified: 0,
@@ -88,7 +88,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
     bonusPoints: 0,
     hasInstaAll: false,
     hasPerfectRun: false,
-    hasDoubleCombo: false,
+    hasAllClear: false,
   })
 
   // 12월 1일 00:00 KST 정각 자동 오픈 타이머
@@ -210,7 +210,7 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             bonusPoints: hiddenRes.bonusPoints,
             hasInstaAll: hiddenRes.hasInstaAll,
             hasPerfectRun: hiddenRes.hasPerfectRun,
-            hasDoubleCombo: hiddenRes.hasDoubleCombo,
+            hasAllClear: hiddenRes.hasAllClear,
           })
 
           // 📱 앱 단골 접속 4일 선착순 10명 깜짝 보너스 (+3점) 자동 체크 (2026-12-10 ~ 2026-12-31)
@@ -545,11 +545,11 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
         )}
       </div>
 
-      {/* 🃏 히든 카드 역전 찬스 (전원 정기런 3회 이상 시 인스타·완전체 각각 ×3배 + 더블 콤보) */}
+      {/* 🔓 3가지 해금 보너스 시스템 (③ 올클리어 > ① 전원 벙 3회 > ② 전원 인스타) */}
       <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-extrabold text-purple-950 flex items-center gap-1">
-            <span>🃏</span> 히든 역전 치트키 (각각 ×3배 + 콤보)
+            <span>🔓</span> 해금 보너스 미션 (③ &gt; ① &gt; ②)
           </span>
           <span
             className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
@@ -559,32 +559,36 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             }`}
           >
             {hiddenCardStatus.isEligible
-              ? hiddenCardStatus.bonusPoints > 0
-                ? `해금 완료 (+${hiddenCardStatus.bonusPoints}점) ⚡`
-                : '해금 완료! ⚡'
-              : `${hiddenCardStatus.currentQualified}/${hiddenCardStatus.total}명 완료`}
+              ? `① 해금 완료 (+${hiddenCardStatus.bonusPoints}점) ⚡`
+              : `① ${hiddenCardStatus.currentQualified}/${hiddenCardStatus.total}명 완료`}
           </span>
         </div>
         <p className="text-[10px] text-purple-800 leading-relaxed break-keep">
-          팀원 전원이 12월 중 각자 <strong>정기런(벙) 3회 이상</strong>(3km↑) 참여하면 아래 미션이 <strong>각각 ×3배</strong>로 해금됩니다!
+          각 해금 조건은 <strong>독립적으로 점수가 지급</strong>되며, ①·②를 모두 달성하면 <strong>올클리어 초대형 보너스</strong>가 추가됩니다!
         </p>
         <div className="grid grid-cols-1 gap-1 pt-0.5">
           <div className="flex items-center justify-between text-[10px] bg-white/80 border border-purple-100 rounded-lg px-2.5 py-1.5">
-            <span className="font-bold text-purple-950">📸 인스타 전원 완료</span>
-            <span className={hiddenCardStatus.hasInstaAll ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
-              {hiddenCardStatus.hasInstaAll ? '달성 ✓ · ' : ''}30점 → 90점 (+60)
+            <span className="font-bold text-purple-950">① 전원 벙 3회↑ 완료</span>
+            <span className={hiddenCardStatus.isEligible ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
+              {hiddenCardStatus.isEligible ? '해금 ✓ · ' : ''}+80점
             </span>
           </div>
           <div className="flex items-center justify-between text-[10px] bg-white/80 border border-purple-100 rounded-lg px-2.5 py-1.5">
-            <span className="font-bold text-purple-950">👑 팀 완전체 동반런</span>
-            <span className={hiddenCardStatus.hasPerfectRun ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
-              {hiddenCardStatus.hasPerfectRun ? '달성 ✓ · ' : ''}100점 → 300점 (+200)
+            <span className="font-bold text-purple-950">② 전원 인스타 업로드</span>
+            <span className={hiddenCardStatus.hasInstaAll ? 'font-black text-emerald-700' : 'font-bold text-purple-700'}>
+              {hiddenCardStatus.hasInstaAll ? '해금 ✓ · ' : ''}+30점
             </span>
           </div>
           <div className="flex items-center justify-between text-[10px] bg-purple-100/80 border border-purple-200 rounded-lg px-2.5 py-1.5">
-            <span className="font-extrabold text-purple-950">🔥 둘 다 달성 그랜드슬램 콤보</span>
-            <span className={hiddenCardStatus.hasDoubleCombo ? 'font-black text-purple-900' : 'font-extrabold text-purple-700'}>
-              {hiddenCardStatus.hasDoubleCombo ? '달성 ✓ · ' : ''}+100점 추가 (총 490점!)
+            <span className="font-extrabold text-purple-950">③ ① + ② 올클리어 보너스</span>
+            <span className={hiddenCardStatus.hasAllClear ? 'font-black text-purple-900' : 'font-extrabold text-purple-700'}>
+              {hiddenCardStatus.hasAllClear ? '달성 ✓ · ' : ''}+120점 추가 (총 230점!)
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] bg-amber-50/90 border border-amber-200 rounded-lg px-2.5 py-1.5">
+            <span className="font-bold text-amber-950">👑 별도 · 팀 완전체 동반런</span>
+            <span className={hiddenCardStatus.hasPerfectRun ? 'font-black text-emerald-700' : 'font-bold text-amber-800'}>
+              {hiddenCardStatus.hasPerfectRun ? '달성 ✓ · ' : ''}100점 (①해금 시 ×3배 300점!)
             </span>
           </div>
         </div>
