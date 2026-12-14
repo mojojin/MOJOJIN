@@ -477,6 +477,12 @@ ${commentPart}
               ⚠️ 러닝 최소 인증 거리는 3.0km 이상입니다.
             </p>
           )}
+          {!isDistanceInvalid && parseFloat(distance) >= 10 && (
+            <div className="mt-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] leading-relaxed text-amber-900 break-keep">
+              <strong className="font-extrabold">⚡ 장거리(LSD) 인증 기준 안내:</strong>{' '}
+              워치/앱 <strong>1회 연속 지속주(단일 기록 1건)</strong> 기준입니다. 장소를 이동하거나 장시간 휴식 후 나눠 뛴 거리를 합산 입력할 경우, 사후 검수 시 단일 최장거리 기준으로 재산정(또는 회수)됩니다.
+            </div>
+          )}
           {/* 빠른 입력 버튼 */}
           <div className="flex items-center justify-between gap-1 pt-1 w-full text-center">
             {[3.0, 5.0, 10.0].map((val) => (
