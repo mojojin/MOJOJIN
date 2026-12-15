@@ -534,74 +534,81 @@ export default function DashboardClient({
       <NoticePopup userId={userId} />
       <div className="mx-auto max-w-lg space-y-6">
         
-        {/* 1. 상단 헤더: 사용자 정보 & 액션 */}
-        <div className="flex items-center justify-between border-b border-gray-200 pb-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl overflow-hidden bg-black border border-gray-800 shadow-sm shrink-0">
-              <img
-                src="/src-logo.png"
-                alt="SRC Logo"
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                  const fallback = document.createElement('div');
-                  fallback.className = 'text-xs font-bold text-white text-center w-full';
-                  fallback.textContent = 'SRC';
-                  e.currentTarget.parentElement?.appendChild(fallback);
-                }}
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h1 className="text-xl font-bold text-gray-900 tracking-tight">
+        {/* 1. 상단 헤더: 사용자 정보 & 액션 (2단 정돈 레이아웃) */}
+        <div className="border-b border-gray-150 pb-4 space-y-3">
+          {/* 1줄: 로고 + 닉네임/인사 (좌) | 수원날씨 + 설정 (우) */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl overflow-hidden bg-black border border-gray-800 shadow-sm shrink-0">
+                <img
+                  src="/src-logo.png"
+                  alt="SRC Logo"
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    const fallback = document.createElement('div');
+                    fallback.className = 'text-xs font-bold text-white text-center w-full';
+                    fallback.textContent = 'SRC';
+                    e.currentTarget.parentElement?.appendChild(fallback);
+                  }}
+                />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xl font-extrabold text-gray-950 tracking-tight truncate">
                   {profile.nickname}
                 </h1>
-                <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${roleInfo.style}`}>
-                  {roleInfo.label}
-                </span>
-                {duesBadge && (
-                  <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${duesBadge.style}`}>
-                    {duesBadge.label}
-                  </span>
-                )}
-                {/* 프로필 수정 버튼 */}
-                <button
-                  onClick={() => setIsProfileEditOpen(true)}
-                  className="rounded-full p-2.5 text-gray-500 hover:text-gray-900 hover:bg-gray-100 active:scale-95 transition-colors"
-                  aria-label="프로필 수정"
-                >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                </button>
-                {/* 수원 날씨 링크 */}
-                <a
-                  href="https://suwonsrc.github.io/weather/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600 hover:bg-blue-100 active:scale-95 transition-all border border-blue-100 shadow-sm ml-0.5"
-                  aria-label="수원 기상 정보"
-                >
-                  <span className="relative flex h-3 w-3 items-center justify-center mr-0.5">
-                    <span className="text-[10px] relative z-10">⛅️</span>
-                    <span className="absolute inset-0 bg-blue-200 rounded-full animate-ping opacity-60"></span>
-                  </span>
-                  수원 날씨
-                </a>
+                <p className="text-xs text-gray-500 mt-0.5 truncate">
+                  러너님 오늘도 즐겁게 달려요!
+                </p>
               </div>
-              {(() => {
-                const tenure = getTenureInfo(profile.joined_ym)
-                return tenure ? (
-                  <div className="mt-1">
-                    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${tenure.badgeClass}`}>
-                      {tenure.fullLabel}
-                    </span>
-                  </div>
-                ) : null
-              })()}
-              <p className="text-sm text-gray-500 mt-1">러너님 오늘도 즐겁게 달려요!</p>
             </div>
+
+            {/* 우측 액션 버튼 그룹 (수원 날씨 + 설정) */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <a
+                href="https://suwonsrc.github.io/weather/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 h-9 rounded-full bg-blue-50 px-3 text-[11px] font-bold text-blue-600 hover:bg-blue-100 active:scale-95 transition-all border border-blue-100/80 shadow-xs"
+                aria-label="수원 기상 정보"
+              >
+                <span className="relative flex h-3.5 w-3.5 items-center justify-center">
+                  <span className="text-[11px] relative z-10">⛅️</span>
+                  <span className="absolute inset-0 bg-blue-200 rounded-full animate-ping opacity-50"></span>
+                </span>
+                <span>수원 날씨</span>
+              </a>
+              <button
+                onClick={() => setIsProfileEditOpen(true)}
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 border border-gray-200/80 text-gray-600 hover:text-gray-950 hover:bg-gray-100 active:scale-95 transition-all"
+                aria-label="프로필 수정"
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {/* 2줄: 등급 · 회비 · 가입연차 배지 통합 정렬 */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-bold leading-none ${roleInfo.style}`}>
+              {roleInfo.label}
+            </span>
+            {duesBadge && (
+              <span className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-bold leading-none ${duesBadge.style}`}>
+                {duesBadge.label}
+              </span>
+            )}
+            {(() => {
+              const tenure = getTenureInfo(profile.joined_ym)
+              return tenure ? (
+                <span className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-bold leading-none ${tenure.badgeClass}`}>
+                  {tenure.fullLabel}
+                </span>
+              ) : null
+            })()}
           </div>
         </div>
 
