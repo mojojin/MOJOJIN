@@ -145,7 +145,7 @@ export default function AdminPanel({ userId, profiles, locations, records }: Adm
   return (
     <div className="min-h-screen bg-white font-sans text-gray-900">
       {/* Sticky Header & Tab Bar Group */}
-      <div className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+      <div className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm safe-area-top">
         {/* Header */}
         <header className="mx-auto max-w-4xl px-4 py-4">
           <div className="flex items-center justify-between">

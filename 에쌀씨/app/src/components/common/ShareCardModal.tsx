@@ -378,8 +378,8 @@ export default function ShareCardModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl my-8 animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-10 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl my-auto animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
             <span>🔥 SRC OFFICIAL RUN CARD</span>
@@ -387,7 +387,8 @@ export default function ShareCardModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 font-bold p-1 rounded-lg text-lg"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 active:scale-95 font-bold text-base shrink-0"
+            aria-label="닫기"
           >
             ✕
           </button>

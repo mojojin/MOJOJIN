@@ -567,7 +567,7 @@ export default function DashboardClient({
                 {/* 프로필 수정 버튼 */}
                 <button
                   onClick={() => setIsProfileEditOpen(true)}
-                  className="rounded-full p-1.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                  className="rounded-full p-2.5 text-gray-500 hover:text-gray-900 hover:bg-gray-100 active:scale-95 transition-colors"
                   aria-label="프로필 수정"
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -781,7 +781,7 @@ export default function DashboardClient({
       {/* 모달 1. 러닝 기록 입력 */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="flex min-h-full items-start justify-center p-4 pb-24 text-center">
+          <div className="flex min-h-full items-start justify-center px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-24 text-center">
             <div className="w-full max-w-md my-auto text-left">
               <RunningAuthForm
                 userId={userId}
@@ -809,7 +809,7 @@ export default function DashboardClient({
       {/* 모달 2. 프로필 수정 */}
       {isProfileEditOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="flex min-h-full items-start justify-center p-4 pb-24 text-center">
+          <div className="flex min-h-full items-start justify-center px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-24 text-center">
             <div className="w-full max-w-md my-auto text-left">
               <ProfileEditForm
                 userId={userId}
@@ -827,7 +827,7 @@ export default function DashboardClient({
       {/* 모달 3. 지출 청구 */}
       {isExpenseFormOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="flex min-h-full items-start justify-center p-4 pb-24 text-center">
+          <div className="flex min-h-full items-start justify-center px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-24 text-center">
             <div className="w-full max-w-md my-auto text-left">
               <ExpenseClaimForm
                 userId={userId}
@@ -841,7 +841,7 @@ export default function DashboardClient({
 
       {/* 모달 4. 개구리 등급 가이드 */}
       {isLevelGuideOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900/40 backdrop-blur-sm px-4 py-6 flex items-start md:items-center justify-center animate-in fade-in duration-200" onClick={() => setIsLevelGuideOpen(false)}>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900/40 backdrop-blur-sm px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-8 flex items-start md:items-center justify-center animate-in fade-in duration-200" onClick={() => setIsLevelGuideOpen(false)}>
           <div 
             className="w-full max-w-sm rounded-2xl bg-white border border-gray-200 p-6 space-y-4 relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -857,7 +857,7 @@ export default function DashboardClient({
               </div>
               <button 
                 onClick={() => setIsLevelGuideOpen(false)}
-                className="text-gray-400 hover:text-gray-600 font-bold p-1 rounded-lg text-sm"
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 active:scale-95 font-bold text-sm shrink-0"
               >
                 ✕
               </button>

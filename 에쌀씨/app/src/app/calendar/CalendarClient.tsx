@@ -113,10 +113,11 @@ export default function CalendarClient({ userRole }: CalendarClientProps) {
           onClick={() => setIsZoomed(false)}
           className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
-          <div className="absolute top-4 right-4 z-50">
+          <div className="absolute top-[calc(env(safe-area-inset-top)+20px)] right-4 z-50">
             <button 
               onClick={(e) => { e.stopPropagation(); setIsZoomed(false) }}
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center text-lg font-bold border border-white/20"
+              className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center text-lg font-bold border border-white/25"
+              aria-label="닫기"
             >
               ✕
             </button>

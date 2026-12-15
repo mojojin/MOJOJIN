@@ -50,6 +50,11 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility safe-area-top {
+  padding-top: env(safe-area-inset-top);
 }
 
 @utility safe-area-bottom {

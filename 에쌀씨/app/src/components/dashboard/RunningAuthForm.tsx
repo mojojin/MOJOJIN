@@ -419,7 +419,8 @@ ${commentPart}
         </h3>
         <button
           onClick={onClose}
-          className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+          className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900 active:scale-95 transition-all shrink-0"
+          aria-label="닫기"
         >
           <svg
             className="h-5 w-5"

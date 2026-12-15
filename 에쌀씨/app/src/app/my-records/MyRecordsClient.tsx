@@ -362,7 +362,7 @@ export default function MyRecordsClient({ nickname, records }: MyRecordsClientPr
   return (
     <div className="min-h-screen bg-white pb-24 font-sans text-gray-900">
       {/* Header */}
-      <div className="sticky top-0 z-40 bg-white/95 border-b border-gray-100">
+      <div className="sticky top-0 z-40 bg-white/95 border-b border-gray-100 safe-area-top">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
           <Link
             href="/dashboard"
