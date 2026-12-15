@@ -23,6 +23,7 @@ import DuesStatusBanner from './DuesStatusBanner'
 import { getTenureInfo } from '@/utils/tenure'
 const NoticePopup = dynamic(() => import('@/components/common/NoticePopup'), { ssr: false })
 const ChallengeTeamCard = dynamic(() => import('@/components/dashboard/ChallengeTeamCard'), { ssr: false })
+const BenefitHomeBanner = dynamic(() => import('@/components/dashboard/BenefitHomeBanner'), { ssr: false })
 const ShareCardModal = dynamic(() => import('@/components/common/ShareCardModal'), { ssr: false })
 
 type Profile = Database['public']['Tables']['profiles']['Row']
@@ -644,6 +645,7 @@ export default function DashboardClient({
         })()}
 
         {/* 12월 원팀 챌린지 팀 대시보드 위젯 (팀 배정된 회원에게만 조용히 렌더링) */}
+        <BenefitHomeBanner />
         <ChallengeTeamCard userId={userId} refreshKey={challengeRefreshKey} />
 
         {/* 회비 납부 기간 배너 (미납/대기인 경우에만 콤팩트 노출) */}
