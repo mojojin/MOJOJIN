@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/client'
 import {
   evaluateRunningPoints,
   getLsdBonusForDistance,
+  isChristmasBonusDate,
   PointRuleResult,
   SameLocationRunner,
 } from './challengeRules'
@@ -290,6 +291,9 @@ export async function processChallengePointsForRecord(
       })
 
       const retroInserts: any[] = []
+      const isXmas = isChristmasBonusDate(params.runDate)
+      const xmasMult = isXmas ? 2 : 1
+      const xmasTag = isXmas ? ' [🎄 크리스마스 ×2]' : ''
       const sameTeamCount = sameLocationRunnersToday.filter((r) => r.teamId === teamId).length
       const distinctTeamsCount = new Set(
         sameLocationRunnersToday.map((r) => r.teamId).filter(Boolean)
@@ -311,8 +315,8 @@ export async function processChallengePointsForRecord(
                 user_id: other.userId,
                 record_id: null,
                 rule_type: lsd.rule_type,
-                points: lsd.points,
-                description: `${lsd.description} (동반 인증 소급)`,
+                points: lsd.points * xmasMult,
+                description: `${lsd.description} (동반 인증 소급)${xmasTag}`,
                 earned_date: params.runDate,
               })
             }
@@ -326,8 +330,8 @@ export async function processChallengePointsForRecord(
             user_id: other.userId,
             record_id: null,
             rule_type: 'GATHERING_5PLUS',
-            points: 3,
-            description: `🔥 5인 이상 대규모 벙 완주 (${totalGroupCount}명 모임) (+3점) (소급)`,
+            points: 3 * xmasMult,
+            description: `🔥 5인 이상 대규모 벙 완주 (${totalGroupCount}명 모임) (+3점) (소급)${xmasTag}`,
             earned_date: params.runDate,
           })
         }
@@ -337,8 +341,8 @@ export async function processChallengePointsForRecord(
             user_id: other.userId,
             record_id: null,
             rule_type: 'HOST_5PLUS',
-            points: 2,
-            description: '👑 5인 이상 벙 주최 벙주 보너스 (+2점) (소급)',
+            points: 2 * xmasMult,
+            description: `👑 5인 이상 벙 주최 벙주 보너스 (+2점) (소급)${xmasTag}`,
             earned_date: params.runDate,
           })
         }
@@ -350,8 +354,8 @@ export async function processChallengePointsForRecord(
             user_id: other.userId,
             record_id: null,
             rule_type: 'CROSS_RUN',
-            points: 2,
-            description: '타 팀원과의 크로스런 화합 보너스 (+2점) (소급)',
+            points: 2 * xmasMult,
+            description: `타 팀원과의 크로스런 화합 보너스 (+2점) (소급)${xmasTag}`,
             earned_date: params.runDate,
           })
         }

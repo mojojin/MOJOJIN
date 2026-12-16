@@ -132,6 +132,25 @@ export function getLsdBonusForDistance(distance: number): PointRuleResult | null
   return null
 }
 
+/**
+ * 🎄 [크리스마스 특별 이벤트] 2026-12-25 당일 인증 시 획득 점수 ×2배 적용
+ */
+export function isChristmasBonusDate(runDate: string): boolean {
+  return runDate === '2026-12-25'
+}
+
+function applyChristmasMultiplier(
+  results: PointRuleResult[],
+  runDate: string
+): PointRuleResult[] {
+  if (!isChristmasBonusDate(runDate)) return results
+  return results.map((r) => ({
+    ...r,
+    points: r.points * 2,
+    description: `${r.description} [🎄 크리스마스 ×2]`,
+  }))
+}
+
 export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResult[] {
   const results: PointRuleResult[] = []
 
@@ -202,7 +221,7 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
 
   // [핵심 방어] 개인런(PERSONAL)은 혼자 뛴 기록이므로 단체/벙/화합/팀LSD/완전체 보너스를 절대 부여하지 않음!
   if (!ctx.isScheduledRun) {
-    return results
+    return applyChristmasMultiplier(results, ctx.runDate)
   }
 
   // 4. 🥇 정기런(벙) 참석 보너스 (+5점, 당일 1회)
@@ -291,7 +310,7 @@ export function evaluateRunningPoints(ctx: RunValidationContext): PointRuleResul
     }
   }
 
-  return results
+  return applyChristmasMultiplier(results, ctx.runDate)
 }
 
 /**
