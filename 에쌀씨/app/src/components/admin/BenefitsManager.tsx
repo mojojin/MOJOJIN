@@ -11,7 +11,7 @@ const TYPE_META: Record<BenefitType, { label: string; icon: string; badgeClass: 
 }
 
 const CATEGORIES_BY_TYPE: Record<BenefitType, string[]> = {
-  PARTNER: ['병원·재활', '러닝용품', '식당·카페', '회복·마사지', '기타'],
+  PARTNER: ['운동·피트니스', '식당·카페', '병원·재활', '뷰티·헤어', '기타'],
   GROUP_BUY: ['러닝화', '러닝의류', '보급·영양', '액세서리', '기타'],
   AFFILIATE: ['보급·영양', '러닝화', '러닝기어', '회복·케어', '기타'],
 }

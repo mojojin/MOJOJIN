@@ -46,7 +46,7 @@ const TABS: { id: BenefitType; label: string; icon: string }[] = [
   { id: 'AFFILIATE', label: '제휴링크', icon: '🔗' },
 ]
 
-const PARTNER_CATEGORIES = ['전체', '병원·재활', '러닝용품', '식당·카페', '회복·마사지', '기타']
+const PARTNER_CATEGORIES = ['전체', '운동·피트니스', '식당·카페', '병원·재활', '뷰티·헤어', '기타']
 
 function getDdayLabel(endsAt: string | null): string | null {
   if (!endsAt) return null
