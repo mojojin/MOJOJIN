@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/types/database.types'
 
@@ -18,6 +18,10 @@ export default function RecordViewer({ initialRecords, profiles }: RecordViewerP
   const [currentDate, setCurrentDate] = useState(() => new Date())
   const [isLoading, setIsLoading] = useState(false)
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filterRunType, setFilterRunType] = useState<'ALL' | 'REGULAR' | 'PERSONAL'>('ALL')
+  const [filterDate, setFilterDate] = useState('')
+  const [filterMinDist, setFilterMinDist] = useState<number>(0)
   
   const isMounted = useRef(true)
   useEffect(() => {
@@ -52,28 +56,45 @@ export default function RecordViewer({ initialRecords, profiles }: RecordViewerP
     }
   }
 
-  // 데이터 로딩
+  // 데이터 로딩 (1,000건 초과 월도 누락 없이 페이지네이션 전체 조회)
   const fetchRecords = useCallback(async (date: Date) => {
     setIsLoading(true)
     const { start, end } = getMonthDateRange(date)
 
     try {
-      const { data, error } = await supabase
-        .from('running_records')
-        .select('*')
-        .gte('run_date', start)
-        .lte('run_date', end)
-        .order('run_date', { ascending: false })
-        .limit(5000)
+      const allRows: RunningRecord[] = []
+      const pageSize = 1000
+      for (let page = 0; page < 10; page++) {
+        const from = page * pageSize
+        const to = from + pageSize - 1
+        const { data, error } = await supabase
+          .from('running_records')
+          .select('*')
+          .gte('run_date', start)
+          .lte('run_date', end)
+          .order('run_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .range(from, to)
 
-      if (error) throw error
-      if (isMounted.current) setRecords(data ?? [])
+        if (error) throw error
+        const rows = (data ?? []) as RunningRecord[]
+        allRows.push(...rows)
+        if (rows.length < pageSize) break
+      }
+
+      if (isMounted.current) setRecords(allRows)
     } catch (err) {
       alert('기록을 불러오는 중 오류가 발생했습니다.')
     } finally {
       if (isMounted.current) setIsLoading(false)
     }
   }, [supabase])
+
+  // 초기 마운트 시 현재 월 전체 기록(1,000건 초과 포함) 자동 동기화
+  useEffect(() => {
+    fetchRecords(currentDate)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // 월 이동
   const handlePrevMonth = () => {
@@ -156,10 +177,37 @@ export default function RecordViewer({ initialRecords, profiles }: RecordViewerP
     }
   }
 
-  const getNickname = (userId: string) => {
-    const p = profiles.find((profile) => profile.id === userId)
-    return p ? p.nickname : '알 수 없는 사용자'
-  }
+  const profileNameMap = useMemo(() => {
+    const map = new Map<string, string>()
+    profiles.forEach((p) => map.set(p.id, p.nickname || '알 수 없는 사용자'))
+    return map
+  }, [profiles])
+
+  const getNickname = useCallback(
+    (userId: string) => profileNameMap.get(userId) || '알 수 없는 사용자',
+    [profileNameMap]
+  )
+
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return records.filter((rec) => {
+      if (filterRunType !== 'ALL' && rec.run_type !== filterRunType) return false
+      if (filterDate && rec.run_date !== filterDate) return false
+      if (filterMinDist > 0 && Number(rec.distance_km || 0) < filterMinDist) return false
+      if (q) {
+        const nick = (profileNameMap.get(rec.user_id) || '').toLowerCase()
+        const loc = (rec.location_name_snapshot || '').toLowerCase()
+        const dt = (rec.run_date || '').toLowerCase()
+        if (!nick.includes(q) && !loc.includes(q) && !dt.includes(q)) return false
+      }
+      return true
+    })
+  }, [records, searchQuery, filterRunType, filterDate, filterMinDist, profileNameMap])
+
+  const filteredTotalKm = useMemo(
+    () => filteredRecords.reduce((sum, r) => sum + Number(r.distance_km || 0), 0),
+    [filteredRecords]
+  )
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -283,24 +331,133 @@ export default function RecordViewer({ initialRecords, profiles }: RecordViewerP
         </button>
       </div>
 
+      {/* 검색 및 필터 바 */}
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3 shadow-sm">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <svg
+              className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="이름(닉네임) · 장소 · 날짜 검색 (예: 구자윤, 수원천)"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-8 py-2.5 text-xs font-bold text-gray-900 placeholder-gray-400 focus:bg-white focus:border-gray-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 hover:text-gray-700"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="date"
+              value={filterDate}
+              onChange={(e) => setFilterDate(e.target.value)}
+              className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-bold text-gray-700 focus:bg-white focus:border-gray-400 focus:outline-none [color-scheme:light]"
+            />
+            {filterDate && (
+              <button
+                type="button"
+                onClick={() => setFilterDate('')}
+                className="px-2.5 py-2 rounded-xl bg-gray-100 text-[11px] font-bold text-gray-600 hover:bg-gray-200"
+              >
+                날짜해제
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {(['ALL', 'REGULAR', 'PERSONAL'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setFilterRunType(t)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                  filterRunType === t
+                    ? 'bg-gray-950 text-white border-gray-950'
+                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                }`}
+              >
+                {t === 'ALL' ? '전체 유형' : t === 'REGULAR' ? '정기런(벙)' : '개인런'}
+              </button>
+            ))}
+            <span className="text-gray-200 mx-0.5">|</span>
+            {[0, 10, 20].map((km) => (
+              <button
+                key={km}
+                type="button"
+                onClick={() => setFilterMinDist(km)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                  filterMinDist === km
+                    ? 'bg-[#CCFF00] text-gray-950 border-[#b8e600]'
+                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                }`}
+              >
+                {km === 0 ? '전체 거리' : `${km}km↑`}
+              </button>
+            ))}
+          </div>
+
+          {(searchQuery || filterRunType !== 'ALL' || filterDate || filterMinDist > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('')
+                setFilterRunType('ALL')
+                setFilterDate('')
+                setFilterMinDist(0)
+              }}
+              className="text-[11px] font-bold text-red-500 hover:underline"
+            >
+              필터 초기화
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* 기록 목록 */}
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
             🏃 크루원 전체 러닝 기록
           </h2>
-          <span className="rounded-full bg-gray-50 border border-gray-200 px-2.5 py-0.5 text-xs font-bold text-gray-500">
-            총 {records.length}개
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-gray-50 border border-gray-200 px-2.5 py-0.5 text-xs font-bold text-gray-700">
+              {filteredRecords.length === records.length
+                ? `총 ${records.length}건`
+                : `검색 ${filteredRecords.length}건 / 전체 ${records.length}건`}
+            </span>
+            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
+              {filteredTotalKm.toFixed(1)}km
+            </span>
+          </div>
         </div>
 
-        {records.length === 0 ? (
+        {filteredRecords.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center text-gray-400 text-xs">
-            <p>선택한 월에 등록된 러닝 기록이 없습니다.</p>
+            <p>
+              {records.length === 0
+                ? '선택한 월에 등록된 러닝 기록이 없습니다.'
+                : '검색 조건에 맞는 러닝 기록이 없습니다.'}
+            </p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {records.map((rec) => {
+            {filteredRecords.map((rec) => {
               const inProgress = actionInProgress === rec.id
 
               return (
