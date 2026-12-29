@@ -121,38 +121,60 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
           return
         }
 
-        // 2. 팀 정보, 팀원 목록, 점수 로그 병렬 조회
-        const [{ data: teamData }, { data: memberList }, { data: scoreLogs }] = await Promise.all([
+        // 2. 팀 정보, 팀원 목록, 전체 점수 로그(1,000건 초과 누락 방지 페이지네이션) 병렬 조회
+        const fetchAllTeamScoreLogs = async (teamId: string) => {
+          const pageSize = 1000
+          let from = 0
+          const all: any[] = []
+          while (true) {
+            const { data, error } = await supabase
+              .from('challenge_score_logs')
+              .select('id, points, rule_type, user_id, description, earned_date, created_at')
+              .eq('team_id', teamId)
+              .order('created_at', { ascending: false })
+              .range(from, from + pageSize - 1)
+            if (error || !data || data.length === 0) break
+            all.push(...data)
+            if (data.length < pageSize) break
+            from += pageSize
+          }
+          return all
+        }
+
+        const [{ data: teamData }, { data: memberList }, scoreLogs] = await Promise.all([
           supabase.from('challenge_teams').select('*').eq('id', myMapping.team_id).single(),
           supabase
             .from('challenge_team_members')
             .select('user_id, port_group, is_captain, profiles(nickname)')
             .eq('team_id', myMapping.team_id),
-          supabase
-            .from('challenge_score_logs')
-            .select('id, points, rule_type, user_id, description, earned_date, created_at')
-            .eq('team_id', myMapping.team_id)
-            .order('created_at', { ascending: false }),
+          fetchAllTeamScoreLogs(myMapping.team_id),
         ])
 
         const total = (scoreLogs || []).reduce((acc: number, cur: any) => acc + (cur.points || 0), 0)
 
-        // 3. 팀원별 '12월 한정(12/01~12/31)' + '정기런(벙) REGULAR' + '3km 이상' 출석 횟수만 엄격 집계
+        // 3. 팀원별 '12월 한정(12/01~12/31)' + '정기런(벙) REGULAR' + '3km 이상' 출석 횟수만 엄격 집계 (페이지네이션)
         const runCounts: Record<string, number> = {}
         const memberIds = (memberList || []).map((m: any) => m.user_id)
         if (memberIds.length > 0) {
-          const { data: runs } = await supabase
-            .from('running_records')
-            .select('user_id')
-            .in('user_id', memberIds)
-            .eq('run_type', 'REGULAR')
-            .gte('run_date', '2026-12-01')
-            .lte('run_date', '2026-12-31')
-            .gte('distance_km', 3.0)
-
-          ;(runs || []).forEach((r: any) => {
-            runCounts[r.user_id] = (runCounts[r.user_id] || 0) + 1
-          })
+          const pageSize = 1000
+          let from = 0
+          while (true) {
+            const { data: runs, error: runErr } = await supabase
+              .from('running_records')
+              .select('user_id')
+              .in('user_id', memberIds)
+              .eq('run_type', 'REGULAR')
+              .gte('run_date', '2026-12-01')
+              .lte('run_date', '2026-12-31')
+              .gte('distance_km', 3.0)
+              .range(from, from + pageSize - 1)
+            if (runErr || !runs || runs.length === 0) break
+            runs.forEach((r: any) => {
+              runCounts[r.user_id] = (runCounts[r.user_id] || 0) + 1
+            })
+            if (runs.length < pageSize) break
+            from += pageSize
+          }
         }
 
         if (alive && teamData) {
