@@ -24,6 +24,7 @@ import { getTenureInfo } from '@/utils/tenure'
 const NoticePopup = dynamic(() => import('@/components/common/NoticePopup'), { ssr: false })
 const ChallengeTeamCard = dynamic(() => import('@/components/dashboard/ChallengeTeamCard'), { ssr: false })
 const BenefitHomeBanner = dynamic(() => import('@/components/dashboard/BenefitHomeBanner'), { ssr: false })
+const HardCarryCelebrationModal = dynamic(() => import('@/components/dashboard/HardCarryCelebrationModal'), { ssr: false })
 const ShareCardModal = dynamic(() => import('@/components/common/ShareCardModal'), { ssr: false })
 
 type Profile = Database['public']['Tables']['profiles']['Row']
@@ -533,6 +534,11 @@ export default function DashboardClient({
   return (
     <div className="min-h-screen bg-white px-4 py-8 pb-24 font-sans">
       <NoticePopup userId={userId} />
+      <HardCarryCelebrationModal
+        userId={userId}
+        nickname={profile.nickname}
+        refreshKey={challengeRefreshKey}
+      />
       <div className="mx-auto max-w-lg space-y-6">
         
         {/* 1. 상단 헤더: 사용자 정보 & 액션 (2단 정돈 레이아웃) */}
