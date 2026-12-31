@@ -37,8 +37,9 @@ interface ScoreLogItem {
   created_at: string
 }
 
-// 2026년 12월 1일 00:00:00 KST 정각 자동 오픈 기준 시각
+// 2026년 12월 1일 00:00:00 KST 정각 자동 오픈 / 12월 31일 22:00:00 KST 공식 점수 마감
 const CHALLENGE_LAUNCH_AT_MS = new Date('2026-12-01T00:00:00+09:00').getTime()
+const CHALLENGE_CLOSED_AT_MS = new Date('2026-12-31T22:00:00+09:00').getTime()
 
 function getPureName(nickname: string): string {
   return nickname.split('/')[0].trim() || nickname
@@ -235,9 +236,9 @@ export default function ChallengeTeamCard({ userId, refreshKey = 0 }: ChallengeT
             hasAllClear: hiddenRes.hasAllClear,
           })
 
-          // 📱 앱 단골 접속 4일 선착순 10명 깜짝 보너스 (+3점) 자동 체크 (2026-12-10 ~ 2026-12-31)
+          // 📱 앱 단골 접속 4일 선착순 10명 깜짝 보너스 (+3점) 자동 체크 (마감 시각 이전만)
           const todayKst = formatKstYMD(getKstDate())
-          if (todayKst >= '2026-12-10' && todayKst <= '2026-12-31') {
+          if (Date.now() < CHALLENGE_CLOSED_AT_MS && todayKst >= '2026-12-10' && todayKst <= '2026-12-31') {
             const visitCacheKey = `src_visit_checked_${userId}_${todayKst}`
             if (!localStorage.getItem(visitCacheKey)) {
               ;(async () => {

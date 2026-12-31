@@ -85,10 +85,18 @@ export function isSameLocation(
  * - 5인 이상 벙 / 타팀 크로스런 조건이 뒤늦게 충족될 때도 먼저 인증한 러너들에게 소급 적립합니다.
  * - 실패하더라도 기본 인증 플로우를 방해하지 않도록 에러는 안전하게 catch 처리합니다.
  */
+// 12월 원팀 챌린지 공식 점수 마감 시각 (2026-12-31 22:00:00 KST)
+const CHALLENGE_SCORING_CLOSED_AT_MS = new Date('2026-12-31T22:00:00+09:00').getTime()
+
 export async function processChallengePointsForRecord(
   params: ProcessRunParams
 ): Promise<PointRuleResult[]> {
   try {
+    // 0-0. 공식 점수 집계 마감 시각 이후에는 챌린지 점수 적립 즉시 종료 (일반 러닝 기록 저장은 정상 유지)
+    if (Date.now() >= CHALLENGE_SCORING_CLOSED_AT_MS) {
+      return []
+    }
+
     // 0. 기본 입력값 방어 (거리 3.0km 미만 또는 12월 외 기간 즉시 통과)
     if (!Number.isFinite(params.distance) || params.distance < 3.0) {
       return []
